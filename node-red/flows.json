@@ -1,0 +1,998 @@
+[
+ {
+  "id": "tab_cc",
+  "type": "tab",
+  "label": "Cold Chain",
+  "disabled": false,
+  "info": "Đề tài 28 - Giám sát chuỗi lạnh"
+ },
+ {
+  "id": "brk",
+  "type": "mqtt-broker",
+  "name": "HiveMQ public",
+  "broker": "broker.hivemq.com",
+  "port": "1883",
+  "clientid": "",
+  "autoConnect": true,
+  "usetls": false,
+  "protocolVersion": "4",
+  "keepalive": "60",
+  "cleansession": true,
+  "autoUnsubscribe": true,
+  "birthTopic": "",
+  "birthQos": "0",
+  "birthPayload": "",
+  "closeTopic": "",
+  "closeQos": "0",
+  "closePayload": "",
+  "willTopic": "",
+  "willQos": "0",
+  "willPayload": ""
+ },
+ {
+  "id": "ui_tab_cc",
+  "type": "ui_tab",
+  "name": "Cold Chain",
+  "icon": "dashboard",
+  "order": 1,
+  "disabled": false,
+  "hidden": false
+ },
+ {
+  "id": "g_driver",
+  "type": "ui_group",
+  "name": "Tài xế",
+  "tab": "ui_tab_cc",
+  "order": 1,
+  "disp": true,
+  "width": "6",
+  "collapse": false
+ },
+ {
+  "id": "g_staff",
+  "type": "ui_group",
+  "name": "Nhân viên giám sát",
+  "tab": "ui_tab_cc",
+  "order": 2,
+  "disp": true,
+  "width": "8",
+  "collapse": false
+ },
+ {
+  "id": "in_tele",
+  "type": "mqtt in",
+  "name": "telemetry",
+  "topic": "dacn/cc28-7351/truck01/telemetry",
+  "qos": "0",
+  "datatype": "json",
+  "broker": "brk",
+  "nl": false,
+  "rap": true,
+  "rh": 0,
+  "inputs": 0,
+  "x": 140,
+  "y": 100,
+  "wires": [
+   [
+    "dbg_tele",
+    "fn_r1",
+    "chg_temp",
+    "trg_wd",
+    "fn_status",
+    "dl_aio_t"
+   ]
+  ],
+  "z": "tab_cc"
+ },
+ {
+  "id": "dbg_tele",
+  "type": "debug",
+  "name": "telemetry",
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "payload",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "x": 420,
+  "y": 40,
+  "wires": [],
+  "z": "tab_cc"
+ },
+ {
+  "id": "fn_r1",
+  "type": "function",
+  "name": "RULE 1: Nguong nhiet do",
+  "func": "// RULE 1 (nguong): 3 mau lien tiep > 8 do -> bat may nen du phong\n//                   3 mau lien tiep < 6 do -> tat lenh du phong\nconst P = 'dacn/cc28-7351/truck01';\nconst t = msg.payload.temp;\nflow.set('lastTemp', t);\n\nlet over   = context.get('over')   || 0;\nlet ok     = context.get('ok')     || 0;\nlet forced = context.get('forced') || false;\nover = t > 8 ? over + 1 : 0;\nok   = t < 6 ? ok + 1   : 0;\ncontext.set('over', over);\ncontext.set('ok', ok);\n\nlet cmd = null, log = null;\nconst now = new Date().toLocaleString('vi-VN');\nif (over >= 3 && !forced) {\n    forced = true;\n    cmd = { topic: P + '/cmd', payload: { backup: 1 } };\n    log = { payload: { time: now, rule: 'R1_OVER_TEMP', temp: t, action: 'Gui lenh BAT may nen du phong' } };\n} else if (ok >= 3 && forced) {\n    forced = false;\n    cmd = { topic: P + '/cmd', payload: { backup: 0 } };\n    log = { payload: { time: now, rule: 'R1_RECOVERED', temp: t, action: 'Nhiet do on dinh - TAT lenh du phong' } };\n}\ncontext.set('forced', forced);\nnode.status({ fill: forced ? 'red' : 'green', shape: 'dot', text: (forced ? 'BACKUP ON ' : 'binh thuong ') + t + ' C' });\nreturn [cmd, log];",
+  "outputs": 2,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 420,
+  "y": 100,
+  "wires": [
+   [
+    "fn_cmd"
+   ],
+   [
+    "fn_log"
+   ]
+  ],
+  "z": "tab_cc"
+ },
+ {
+  "id": "out_mqtt",
+  "type": "mqtt out",
+  "name": "Gui lenh /cmd",
+  "topic": "",
+  "qos": "",
+  "retain": "",
+  "respTopic": "",
+  "contentType": "",
+  "userProps": "",
+  "correl": "",
+  "expiry": "",
+  "broker": "brk",
+  "x": 880,
+  "y": 160,
+  "wires": [],
+  "z": "tab_cc"
+ },
+ {
+  "id": "chg_temp",
+  "type": "change",
+  "name": "lay temp",
+  "rules": [
+   {
+    "t": "set",
+    "p": "payload",
+    "pt": "msg",
+    "to": "payload.temp",
+    "tot": "msg"
+   }
+  ],
+  "action": "",
+  "property": "",
+  "from": "",
+  "to": "",
+  "reg": false,
+  "x": 410,
+  "y": 160,
+  "wires": [
+   [
+    "ui_gauge",
+    "ui_chart"
+   ]
+  ],
+  "z": "tab_cc"
+ },
+ {
+  "id": "ui_gauge",
+  "type": "ui_gauge",
+  "name": "",
+  "group": "g_driver",
+  "order": 1,
+  "width": 0,
+  "height": 0,
+  "gtype": "gage",
+  "title": "Nhiệt độ thùng lạnh",
+  "label": "°C",
+  "format": "{{value}}",
+  "min": "-5",
+  "max": "20",
+  "colors": [
+   "#00b500",
+   "#e6e600",
+   "#ca3838"
+  ],
+  "seg1": "7",
+  "seg2": "8",
+  "diff": false,
+  "className": "",
+  "x": 620,
+  "y": 200,
+  "wires": [],
+  "z": "tab_cc"
+ },
+ {
+  "id": "ui_chart",
+  "type": "ui_chart",
+  "name": "",
+  "group": "g_staff",
+  "order": 1,
+  "width": 0,
+  "height": 0,
+  "label": "Nhiệt độ theo thời gian",
+  "chartType": "line",
+  "legend": "false",
+  "xformat": "HH:mm:ss",
+  "interpolate": "linear",
+  "nodata": "Chờ dữ liệu...",
+  "dot": false,
+  "ymin": "",
+  "ymax": "",
+  "removeOlder": "10",
+  "removeOlderPoints": "",
+  "removeOlderUnit": "60",
+  "cutout": 0,
+  "useOneColor": false,
+  "useUTC": false,
+  "colors": [
+   "#1f77b4",
+   "#aec7e8",
+   "#ff7f0e",
+   "#2ca02c",
+   "#98df8a",
+   "#d62728",
+   "#ff9896",
+   "#9467bd",
+   "#c5b0d5"
+  ],
+  "outputs": 1,
+  "useDifferentColor": false,
+  "className": "",
+  "x": 620,
+  "y": 240,
+  "wires": [
+   []
+  ],
+  "z": "tab_cc"
+ },
+ {
+  "id": "fn_status",
+  "type": "function",
+  "name": "Trang thai cho tai xe",
+  "func": "const d = msg.payload;\nmsg.payload = `${d.state} | Máy lạnh chính: ${d.main ? 'BẬT' : 'TẮT'} | Dự phòng: ${d.backup ? 'BẬT' : 'tắt'} | Còi: ${d.alarm ? 'KÊU' : 'tắt'}` +\n  (d.sensor_ok === false ? ' | ⚠ LỖI CẢM BIẾN' : '');\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 420,
+  "y": 280,
+  "wires": [
+   [
+    "ui_status"
+   ]
+  ],
+  "z": "tab_cc"
+ },
+ {
+  "id": "ui_status",
+  "type": "ui_text",
+  "name": "",
+  "group": "g_driver",
+  "order": 2,
+  "width": 0,
+  "height": 0,
+  "label": "Trạng thái",
+  "format": "{{msg.payload}}",
+  "layout": "col-center",
+  "className": "",
+  "style": false,
+  "font": "",
+  "fontSize": "",
+  "color": "#000000",
+  "x": 640,
+  "y": 280,
+  "wires": [],
+  "z": "tab_cc"
+ },
+ {
+  "id": "trg_wd",
+  "type": "trigger",
+  "name": "Watchdog 30s",
+  "op1": "",
+  "op2": "OFFLINE",
+  "op1type": "nul",
+  "op2type": "str",
+  "duration": "30",
+  "extend": true,
+  "overrideDelay": false,
+  "units": "s",
+  "reset": "",
+  "bytopic": "all",
+  "topic": "topic",
+  "outputs": 1,
+  "x": 420,
+  "y": 340,
+  "wires": [
+   [
+    "fn_wd"
+   ]
+  ],
+  "z": "tab_cc"
+ },
+ {
+  "id": "fn_wd",
+  "type": "function",
+  "name": "RULE 2: Mat tin hieu",
+  "func": "// RULE 2 (state): 30 giay khong nhan telemetry -> canh bao mat tin hieu\nmsg.payload = { time: new Date().toLocaleString('vi-VN'), rule: 'R2_NO_SIGNAL',\n                temp: flow.get('lastTemp'), action: 'Mat tin hieu xe > 30 giay' };\nnode.status({ fill: 'red', shape: 'ring', text: 'mat tin hieu' });\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 620,
+  "y": 340,
+  "wires": [
+   [
+    "fn_log"
+   ]
+  ],
+  "z": "tab_cc"
+ },
+ {
+  "id": "in_lwt",
+  "type": "mqtt in",
+  "name": "lwt",
+  "topic": "dacn/cc28-7351/truck01/lwt",
+  "qos": "0",
+  "datatype": "utf8",
+  "broker": "brk",
+  "nl": false,
+  "rap": true,
+  "rh": 0,
+  "inputs": 0,
+  "x": 130,
+  "y": 400,
+  "wires": [
+   [
+    "fn_lwt"
+   ]
+  ],
+  "z": "tab_cc"
+ },
+ {
+  "id": "fn_lwt",
+  "type": "function",
+  "name": "LWT -> log",
+  "func": "msg.payload = { time: new Date().toLocaleString('vi-VN'),\n  rule: msg.payload === 'offline' ? 'R2_DEVICE_OFFLINE' : 'DEVICE_ONLINE',\n  temp: flow.get('lastTemp'), action: 'Thiet bi ' + msg.payload };\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 420,
+  "y": 400,
+  "wires": [
+   [
+    "fn_log"
+   ]
+  ],
+  "z": "tab_cc"
+ },
+ {
+  "id": "in_evt",
+  "type": "mqtt in",
+  "name": "event",
+  "topic": "dacn/cc28-7351/truck01/event",
+  "qos": "0",
+  "datatype": "json",
+  "broker": "brk",
+  "nl": false,
+  "rap": true,
+  "rh": 0,
+  "inputs": 0,
+  "x": 140,
+  "y": 450,
+  "wires": [
+   [
+    "fn_evt"
+   ]
+  ],
+  "z": "tab_cc"
+ },
+ {
+  "id": "fn_evt",
+  "type": "function",
+  "name": "Event thiet bi -> log",
+  "func": "msg.payload = { time: new Date().toLocaleString('vi-VN'), rule: 'DEVICE_' + msg.payload.type,\n  temp: msg.payload.temp, action: 'ESP32 doi trang thai' };\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 420,
+  "y": 450,
+  "wires": [
+   [
+    "fn_log"
+   ]
+  ],
+  "z": "tab_cc"
+ },
+ {
+  "id": "inj_gps",
+  "type": "inject",
+  "name": "GPS moi 5 giay",
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "5",
+  "crontab": "",
+  "once": true,
+  "onceDelay": "1",
+  "topic": "",
+  "payload": "",
+  "payloadType": "date",
+  "x": 150,
+  "y": 520,
+  "wires": [
+   [
+    "fn_gps"
+   ]
+  ],
+  "z": "tab_cc"
+ },
+ {
+  "id": "fn_gps",
+  "type": "function",
+  "name": "RULE 3: GPS mo phong",
+  "func": "// RULE 3 (lich): moi 5 giay cap nhat vi tri xe theo tuyen TP.HCM -> Long An\nconst P = 'dacn/cc28-7351/truck01';\nconst route = [\n  [10.7769, 106.7009], [10.7620, 106.6820], [10.7500, 106.6600], [10.7300, 106.6400],\n  [10.7000, 106.6200], [10.6700, 106.5800], [10.6300, 106.5000], [10.5900, 106.4500],\n  [10.5400, 106.4100]\n];\nlet i = context.get('i') || 0;\ncontext.set('i', (i + 1) % route.length);\nconst t = flow.get('lastTemp');\nconst [lat, lon] = route[i];\nconst map = { payload: { name: 'truck01', lat: lat, lon: lon, icon: 'fa-truck',\n  iconColor: (t > 8 ? 'red' : 'green'), label: 'Xe 01: ' + (t ?? '-') + ' C' } };\nconst mq  = { topic: P + '/gps', payload: { lat: lat, lon: lon } };\nreturn [map, mq];",
+  "outputs": 2,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 380,
+  "y": 520,
+  "wires": [
+   [
+    "worldmap"
+   ],
+   [
+    "out_mqtt",
+    "dl_aio_g"
+   ]
+  ],
+  "z": "tab_cc"
+ },
+ {
+  "id": "worldmap",
+  "type": "worldmap",
+  "name": "Ban do xe",
+  "lat": "10.68",
+  "lon": "106.58",
+  "zoom": "10",
+  "layer": "OSMG",
+  "cluster": "",
+  "maxage": "",
+  "usermenu": "show",
+  "layers": "show",
+  "panit": "false",
+  "panlock": "false",
+  "zoomlock": "false",
+  "hiderightclick": "false",
+  "coords": "none",
+  "showgrid": "false",
+  "allowFileDrop": "false",
+  "path": "/worldmap",
+  "overlist": "DR,CO,RA,DN",
+  "maplist": "OSMG,OSMC,EsriC,EsriS",
+  "mapname": "",
+  "mapurl": "",
+  "mapopt": "",
+  "mapwms": false,
+  "x": 620,
+  "y": 500,
+  "wires": [],
+  "z": "tab_cc"
+ },
+ {
+  "id": "btn_mute",
+  "type": "ui_button",
+  "name": "",
+  "group": "g_driver",
+  "order": 3,
+  "width": 0,
+  "height": 0,
+  "passthru": false,
+  "label": "Tắt còi",
+  "tooltip": "",
+  "color": "",
+  "bgcolor": "",
+  "className": "",
+  "icon": "",
+  "payload": "{\"mute\": 1}",
+  "payloadType": "json",
+  "topic": "dacn/cc28-7351/truck01/cmd",
+  "topicType": "str",
+  "x": 140,
+  "y": 600,
+  "wires": [
+   [
+    "fn_cmd",
+    "fn_manual"
+   ]
+  ],
+  "z": "tab_cc"
+ },
+ {
+  "id": "btn_bk_on",
+  "type": "ui_button",
+  "name": "",
+  "group": "g_staff",
+  "order": 3,
+  "width": 0,
+  "height": 0,
+  "passthru": false,
+  "label": "Ép BẬT máy dự phòng",
+  "tooltip": "",
+  "color": "",
+  "bgcolor": "",
+  "className": "",
+  "icon": "",
+  "payload": "{\"backup\": 1}",
+  "payloadType": "json",
+  "topic": "dacn/cc28-7351/truck01/cmd",
+  "topicType": "str",
+  "x": 140,
+  "y": 640,
+  "wires": [
+   [
+    "fn_cmd",
+    "fn_manual"
+   ]
+  ],
+  "z": "tab_cc"
+ },
+ {
+  "id": "btn_bk_off",
+  "type": "ui_button",
+  "name": "",
+  "group": "g_staff",
+  "order": 4,
+  "width": 0,
+  "height": 0,
+  "passthru": false,
+  "label": "TẮT máy dự phòng",
+  "tooltip": "",
+  "color": "",
+  "bgcolor": "",
+  "className": "",
+  "icon": "",
+  "payload": "{\"backup\": 0}",
+  "payloadType": "json",
+  "topic": "dacn/cc28-7351/truck01/cmd",
+  "topicType": "str",
+  "x": 140,
+  "y": 680,
+  "wires": [
+   [
+    "fn_cmd",
+    "fn_manual"
+   ]
+  ],
+  "z": "tab_cc"
+ },
+ {
+  "id": "fn_manual",
+  "type": "function",
+  "name": "Lenh tay -> log",
+  "func": "msg.payload = { time: new Date().toLocaleString('vi-VN'), rule: 'MANUAL_CMD',\n  temp: flow.get('lastTemp'), action: 'Nguoi dung gui lenh ' + JSON.stringify(msg.payload) };\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 420,
+  "y": 640,
+  "wires": [
+   [
+    "fn_log"
+   ]
+  ],
+  "z": "tab_cc"
+ },
+ {
+  "id": "fn_log",
+  "type": "function",
+  "name": "EVENT LOG",
+  "func": "// Gom log tu cac rule -> ghi file + hien dashboard\nconst e = msg.payload;\nconst line = `${e.time} | ${e.rule} | temp=${e.temp ?? '-'} | ${e.action}`;\nnode.status({ text: e.rule });\nreturn [{ payload: line }, { payload: line, topic: e.rule }];",
+  "outputs": 2,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 860,
+  "y": 380,
+  "wires": [
+   [
+    "file_log"
+   ],
+   [
+    "dbg_log",
+    "ui_lastlog",
+    "ui_toast"
+   ]
+  ],
+  "z": "tab_cc"
+ },
+ {
+  "id": "file_log",
+  "type": "file",
+  "name": "/data/events.log",
+  "filename": "/data/events.log",
+  "filenameType": "str",
+  "appendNewline": true,
+  "createDir": true,
+  "overwriteFile": "false",
+  "encoding": "utf8",
+  "x": 1080,
+  "y": 340,
+  "wires": [
+   []
+  ],
+  "z": "tab_cc"
+ },
+ {
+  "id": "dbg_log",
+  "type": "debug",
+  "name": "EVENT LOG",
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "payload",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "x": 1070,
+  "y": 380,
+  "wires": [],
+  "z": "tab_cc"
+ },
+ {
+  "id": "ui_lastlog",
+  "type": "ui_text",
+  "name": "",
+  "group": "g_staff",
+  "order": 2,
+  "width": 0,
+  "height": 0,
+  "label": "Sự kiện gần nhất",
+  "format": "{{msg.payload}}",
+  "layout": "col-center",
+  "className": "",
+  "style": false,
+  "font": "",
+  "fontSize": "",
+  "color": "#000000",
+  "x": 1090,
+  "y": 420,
+  "wires": [],
+  "z": "tab_cc"
+ },
+ {
+  "id": "ui_toast",
+  "type": "ui_toast",
+  "name": "",
+  "position": "top right",
+  "displayTime": "5",
+  "highlight": "",
+  "sendall": true,
+  "outputs": 0,
+  "ok": "OK",
+  "cancel": "",
+  "raw": false,
+  "className": "",
+  "topic": "",
+  "x": 1080,
+  "y": 460,
+  "wires": [],
+  "z": "tab_cc"
+ },
+ {
+  "id": "fn_cmd",
+  "type": "function",
+  "name": "Gui lenh + cho ACK",
+  "func": "// Gan id cho moi lenh, ghi nho lenh dang cho ACK\nconst id = (flow.get('cmdSeq') || 0) + 1;\nflow.set('cmdSeq', id);\nconst payload = Object.assign({}, msg.payload, { id: id });\nconst pending = flow.get('pending') || {};\npending[id] = { sent: Date.now(), cmd: JSON.stringify(msg.payload) };\nflow.set('pending', pending);\nnode.status({ fill: 'yellow', shape: 'dot', text: 'cho ACK #' + id });\nreturn [ { topic: 'dacn/cc28-7351/truck01/cmd', payload: payload }, { payload: { id: id } } ];",
+  "outputs": 2,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 640,
+  "y": 160,
+  "wires": [
+   [
+    "out_mqtt"
+   ],
+   [
+    "dl_ack"
+   ]
+  ],
+  "z": "tab_cc"
+ },
+ {
+  "id": "dl_ack",
+  "type": "delay",
+  "name": "Timeout 5s",
+  "pauseType": "delay",
+  "timeout": "5",
+  "timeoutUnits": "seconds",
+  "rate": "1",
+  "nbRateUnits": "1",
+  "rateUnits": "second",
+  "randomFirst": "1",
+  "randomLast": "5",
+  "randomUnits": "seconds",
+  "drop": false,
+  "allowrate": false,
+  "outputs": 1,
+  "x": 860,
+  "y": 210,
+  "wires": [
+   [
+    "fn_timeout"
+   ]
+  ],
+  "z": "tab_cc"
+ },
+ {
+  "id": "fn_timeout",
+  "type": "function",
+  "name": "RULE 4: Lenh timeout",
+  "func": "// RULE 4 (timeout): sau 5 giay chua co ACK -> lenh that bai\nconst pending = flow.get('pending') || {};\nconst p = pending[msg.payload.id];\nif (!p) return null;                 // da co ACK\ndelete pending[msg.payload.id];\nflow.set('pending', pending);\nnode.status({ fill: 'red', shape: 'ring', text: 'timeout #' + msg.payload.id });\nmsg.payload = { time: new Date().toLocaleString('vi-VN'), rule: 'R4_CMD_TIMEOUT',\n  temp: flow.get('lastTemp'), action: 'Lenh #' + msg.payload.id + ' ' + p.cmd + ' khong duoc xac nhan sau 5s' };\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 1060,
+  "y": 210,
+  "wires": [
+   [
+    "fn_log"
+   ]
+  ],
+  "z": "tab_cc"
+ },
+ {
+  "id": "in_ack",
+  "type": "mqtt in",
+  "name": "ack",
+  "topic": "dacn/cc28-7351/truck01/ack",
+  "qos": "0",
+  "datatype": "json",
+  "broker": "brk",
+  "nl": false,
+  "rap": true,
+  "rh": 0,
+  "inputs": 0,
+  "x": 130,
+  "y": 740,
+  "wires": [
+   [
+    "fn_ack"
+   ]
+  ],
+  "z": "tab_cc"
+ },
+ {
+  "id": "fn_ack",
+  "type": "function",
+  "name": "ACK -> log",
+  "func": "const pending = flow.get('pending') || {};\nconst p = pending[msg.payload.id];\nif (!p) return null;                 // ACK tre hoac khong ro lenh\ndelete pending[msg.payload.id];\nflow.set('pending', pending);\nconst ms = Date.now() - p.sent;\nmsg.payload = { time: new Date().toLocaleString('vi-VN'), rule: 'CMD_ACK',\n  temp: flow.get('lastTemp'), action: 'Lenh #' + msg.payload.id + ' ' + p.cmd + ' da thuc hien (' + ms + ' ms)' };\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 420,
+  "y": 740,
+  "wires": [
+   [
+    "fn_log"
+   ]
+  ],
+  "z": "tab_cc"
+ },
+ {
+  "id": "btn_main_off",
+  "type": "ui_button",
+  "name": "",
+  "group": "g_staff",
+  "order": 5,
+  "width": 0,
+  "height": 0,
+  "passthru": false,
+  "label": "Mô phỏng máy lạnh chính HỎNG",
+  "tooltip": "",
+  "color": "",
+  "bgcolor": "",
+  "className": "",
+  "icon": "",
+  "payload": "{\"main\": 0}",
+  "payloadType": "json",
+  "topic": "dacn/cc28-7351/truck01/cmd",
+  "topicType": "str",
+  "x": 150,
+  "y": 760,
+  "wires": [
+   [
+    "fn_cmd",
+    "fn_manual"
+   ]
+  ],
+  "z": "tab_cc"
+ },
+ {
+  "id": "btn_main_on",
+  "type": "ui_button",
+  "name": "",
+  "group": "g_staff",
+  "order": 6,
+  "width": 0,
+  "height": 0,
+  "passthru": false,
+  "label": "Bật lại máy lạnh chính",
+  "tooltip": "",
+  "color": "",
+  "bgcolor": "",
+  "className": "",
+  "icon": "",
+  "payload": "{\"main\": 1}",
+  "payloadType": "json",
+  "topic": "dacn/cc28-7351/truck01/cmd",
+  "topicType": "str",
+  "x": 150,
+  "y": 800,
+  "wires": [
+   [
+    "fn_cmd",
+    "fn_manual"
+   ]
+  ],
+  "z": "tab_cc"
+ },
+ {
+  "id": "brk_aio",
+  "type": "mqtt-broker",
+  "name": "Adafruit IO",
+  "broker": "io.adafruit.com",
+  "port": "1883",
+  "clientid": "",
+  "autoConnect": true,
+  "usetls": false,
+  "protocolVersion": "4",
+  "keepalive": "60",
+  "cleansession": true,
+  "autoUnsubscribe": true,
+  "birthTopic": "",
+  "birthQos": "0",
+  "birthPayload": "",
+  "closeTopic": "",
+  "closeQos": "0",
+  "closePayload": "",
+  "willTopic": "",
+  "willQos": "0",
+  "willPayload": ""
+ },
+ {
+  "id": "dl_aio_t",
+  "type": "delay",
+  "name": "1 tin / 10s",
+  "pauseType": "rate",
+  "timeout": "5",
+  "timeoutUnits": "seconds",
+  "rate": "1",
+  "nbRateUnits": "10",
+  "rateUnits": "second",
+  "randomFirst": "1",
+  "randomLast": "5",
+  "randomUnits": "seconds",
+  "drop": true,
+  "allowrate": false,
+  "outputs": 1,
+  "x": 380,
+  "y": 860,
+  "wires": [
+   [
+    "fn_aio_t"
+   ]
+  ],
+  "z": "tab_cc"
+ },
+ {
+  "id": "dl_aio_g",
+  "type": "delay",
+  "name": "1 tin / 10s",
+  "pauseType": "rate",
+  "timeout": "5",
+  "timeoutUnits": "seconds",
+  "rate": "1",
+  "nbRateUnits": "10",
+  "rateUnits": "second",
+  "randomFirst": "1",
+  "randomLast": "5",
+  "randomUnits": "seconds",
+  "drop": true,
+  "allowrate": false,
+  "outputs": 1,
+  "x": 380,
+  "y": 900,
+  "wires": [
+   [
+    "fn_aio_g"
+   ]
+  ],
+  "z": "tab_cc"
+ },
+ {
+  "id": "fn_aio_t",
+  "type": "function",
+  "name": "Adafruit: temperature",
+  "func": "const AIO_USER = 'YOUR_AIO_USERNAME';   // <-- DOI thanh username Adafruit IO\nmsg.topic = AIO_USER + '/feeds/temperature';\nmsg.payload = String(msg.payload.temp);\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 600,
+  "y": 860,
+  "wires": [
+   [
+    "out_aio"
+   ]
+  ],
+  "z": "tab_cc"
+ },
+ {
+  "id": "fn_aio_g",
+  "type": "function",
+  "name": "Adafruit: location",
+  "func": "const AIO_USER = 'YOUR_AIO_USERNAME';   // <-- DOI thanh username Adafruit IO\nconst t = flow.get('lastTemp') ?? 0;\nmsg.topic = AIO_USER + '/feeds/location/csv';\nmsg.payload = `${t},${msg.payload.lat},${msg.payload.lon},0`;   // value,lat,lon,ele\nreturn msg;",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 600,
+  "y": 900,
+  "wires": [
+   [
+    "out_aio"
+   ]
+  ],
+  "z": "tab_cc"
+ },
+ {
+  "id": "out_aio",
+  "type": "mqtt out",
+  "name": "Adafruit IO",
+  "topic": "",
+  "qos": "0",
+  "retain": "",
+  "respTopic": "",
+  "contentType": "",
+  "userProps": "",
+  "correl": "",
+  "expiry": "",
+  "broker": "brk_aio",
+  "x": 820,
+  "y": 880,
+  "wires": [],
+  "d": true,
+  "z": "tab_cc"
+ }
+]

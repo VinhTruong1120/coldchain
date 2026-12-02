@@ -1,0 +1,98 @@
+[
+ {
+  "tc": "01",
+  "name": "4C -> NORMAL, khong coi",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "tc": "06",
+  "name": "Telemetry moi 3s",
+  "pass": true,
+  "detail": "(nhan 5 goi, khoang cach [3.0, 3.0, 3.0, 3.0])"
+ },
+ {
+  "tc": "02",
+  "name": "7.5C -> WARNING (LED do nhay)",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "tc": "03",
+  "name": "9C -> ALARM, LED xanh + coi",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "tc": "09",
+  "name": "R1 >8C 3 mau -> R1_OVER_TEMP, backup bat",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "tc": "07",
+  "name": "Tat coi -> coi tat, CMD_ACK",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "tc": "04",
+  "name": "Ve 5C -> NORMAL (hysteresis)",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "tc": 10,
+  "name": "R1 <6C 3 mau -> R1_RECOVERED",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "tc": "05",
+  "name": "Tang >=2C/10s (4->7C) -> ALARM",
+  "pass": true,
+  "detail": "(trang thai: ['NORMAL', 'NORMAL', 'NORMAL', 'ALARM', 'ALARM', 'ALARM', 'ALARM', 'ALARM', 'ALARM'])"
+ },
+ {
+  "tc": "08",
+  "name": "Ep bat backup -> LED xanh, CMD_ACK",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "tc": 11,
+  "name": "May lanh chinh hong -> relay tat, MAIN_COOLING_OFF",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "tc": 12,
+  "name": "Loi cam bien -> SENSOR_FAULT",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "tc": 13,
+  "name": "Mat mang -> ESP32 tu bat backup, R2_NO_SIGNAL",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "tc": 14,
+  "name": "Lenh khi mat mang -> R4_CMD_TIMEOUT sau 5s",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "tc": "13b",
+  "name": "Bam lai -> DEVICE_ONLINE",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "tc": 15,
+  "name": "Chay lien tuc 15 phut khong rot ket noi",
+  "pass": true,
+  "detail": "(khoang cach lon nhat giua 2 goi: 3.0s)"
+ }
+]

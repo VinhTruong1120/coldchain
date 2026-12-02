@@ -1,0 +1,239 @@
+{
+  "version": 1,
+  "author": "Cold Chain",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "wokwi-esp32-devkit-v1",
+      "id": "esp",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-ds18b20",
+      "id": "ds1",
+      "top": -96,
+      "left": 200,
+      "attrs": {
+        "temperature": "4"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r1",
+      "top": -110,
+      "left": 110,
+      "attrs": {
+        "value": "4700"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "relay1",
+      "top": 130,
+      "left": 220,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "bz1",
+      "top": 260,
+      "left": 30,
+      "attrs": {
+        "volume": "0.1"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledR",
+      "top": 250,
+      "left": 150,
+      "attrs": {
+        "color": "red"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rR",
+      "top": 320,
+      "left": 130,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledB",
+      "top": 250,
+      "left": 230,
+      "attrs": {
+        "color": "blue"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rB",
+      "top": 320,
+      "left": 210,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btnS",
+      "top": -60,
+      "left": -170,
+      "attrs": {
+        "color": "yellow",
+        "label": "Loi cam bien"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btnN",
+      "top": 40,
+      "left": -170,
+      "attrs": {
+        "color": "grey",
+        "label": "Mat mang"
+      }
+    }
+  ],
+  "connections": [
+    [
+      "esp:TX0",
+      "$serialMonitor:RX",
+      "",
+      []
+    ],
+    [
+      "esp:RX0",
+      "$serialMonitor:TX",
+      "",
+      []
+    ],
+    [
+      "esp:3V3",
+      "ds1:VCC",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.1",
+      "ds1:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:D4",
+      "ds1:DQ",
+      "green",
+      []
+    ],
+    [
+      "r1:1",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "r1:2",
+      "ds1:DQ",
+      "green",
+      []
+    ],
+    [
+      "esp:VIN",
+      "relay1:VCC",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.2",
+      "relay1:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:D26",
+      "relay1:IN",
+      "purple",
+      []
+    ],
+    [
+      "esp:D25",
+      "bz1:2",
+      "orange",
+      []
+    ],
+    [
+      "esp:GND.1",
+      "bz1:1",
+      "black",
+      []
+    ],
+    [
+      "esp:D2",
+      "rR:1",
+      "red",
+      []
+    ],
+    [
+      "rR:2",
+      "ledR:A",
+      "red",
+      []
+    ],
+    [
+      "ledR:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "esp:D27",
+      "rB:1",
+      "blue",
+      []
+    ],
+    [
+      "rB:2",
+      "ledB:A",
+      "blue",
+      []
+    ],
+    [
+      "ledB:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "btnS:1.r",
+      "esp:D15",
+      "gold",
+      []
+    ],
+    [
+      "btnS:2.r",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "btnN:1.r",
+      "esp:D13",
+      "gray",
+      []
+    ],
+    [
+      "btnN:2.r",
+      "esp:GND.1",
+      "black",
+      []
+    ]
+  ],
+  "dependencies": {}
+}
