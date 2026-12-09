@@ -1,0 +1,19 @@
+{
+  "name": "Cold Chain – Giám sát xe lạnh",
+  "short_name": "Cold Chain",
+  "description": "Theo dõi nhiệt độ thùng xe lạnh, báo tài xế khi nhiệt tăng quá nhanh (Đề tài 28)",
+  "lang": "vi",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f1b2d",
+  "theme_color": "#0f1b2d",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Màn hình tài xế – Xe 01", "url": "./#driver=truck01" },
+    { "name": "Dashboard nhân viên", "url": "./" }
+  ]
+}

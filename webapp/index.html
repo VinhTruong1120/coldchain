@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f1b2d">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Cold Chain – Giám sát xe lạnh</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* VOICE: phòng điều phối đội xe lạnh – rõ ràng, ít màu, cảnh báo phải nổi bật
+   IDEA: bảng điều khiển của tổng đài vận tải: bản đồ lớn + thẻ xe như phiếu theo dõi
+   PICTURE: bản đồ tuyến đường với ghim xe đổi màu theo trạng thái nhiệt
+   COLOUR: nền trắng xanh lạnh, xanh băng #0b6bcb chủ đạo, đỏ #d92d20 cảnh báo, cam #dc6803 chú ý, tím #6941c6 quá lạnh
+   TYPE/LAYOUT: Be Vietnam Pro; 3 cột (danh sách xe | bản đồ | chi tiết) → xếp chồng trên điện thoại */
+:root{--bg:#f3f7fb;--card:#fff;--ink:#101828;--mute:#5b6b80;--line:#dde5ee;--blue:#0b6bcb;--ok:#079455;--warn:#dc6803;--bad:#d92d20;--cold:#6941c6;--off:#7a8699}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Be Vietnam Pro",system-ui,Segoe UI,Arial,sans-serif;height:100vh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:10px 18px;background:#0a2540;color:#fff}
+header h1{font-size:18px;margin:0;font-weight:700;margin-right:auto}
+header h1 small{display:block;font-weight:400;font-size:12px;color:#a9c2dc}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;background:#12365c;font-size:13px;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--off)}
+.kpi{font-size:13px;color:#a9c2dc}.kpi b{color:#fff;font-size:16px;margin-left:4px}
+.kpi.alert b{color:#ff9c8f}
+header label{font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer}
+main{flex:1;display:grid;grid-template-columns:300px minmax(0,1fr) 360px;min-height:0}
+#list,#detail{overflow:auto;background:var(--card);border-right:1px solid var(--line)}
+#detail{border-right:0;border-left:1px solid var(--line);padding:14px 16px}
+#map{min-height:300px}
+.truck{padding:12px 14px;border-bottom:1px solid var(--line);cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:2px 10px}
+.truck:hover{background:#f6f9fc}.truck.sel{background:#e8f1fb;box-shadow:inset 4px 0 0 var(--blue)}
+.truck .nm{font-weight:600}.truck .sub{font-size:12.5px;color:var(--mute);grid-column:1/-1}
+.temp{font-size:24px;font-weight:700;text-align:right;line-height:1.1;font-variant-numeric:tabular-nums}
+.chip{display:inline-block;padding:1px 8px;border-radius:6px;font-size:12px;font-weight:600;color:#fff;background:var(--off)}
+.s-NORMAL{background:var(--ok)}.s-WARNING{background:var(--warn)}.s-ALARM{background:var(--bad)}.s-COLD{background:var(--cold)}.s-OFFLINE{background:var(--off)}
+.t-NORMAL{color:var(--ok)}.t-WARNING{color:var(--warn)}.t-ALARM{color:var(--bad)}.t-COLD{color:var(--cold)}.t-OFFLINE{color:var(--off)}
+h2{font-size:20px;margin:0 0 2px}h3{font-size:13px;color:var(--mute);margin:16px 0 6px;font-weight:600}
+.muted{color:var(--mute);font-size:13px}
+.big{font-size:44px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;font-size:13.5px}
+.grid2 span{color:var(--mute)}
+input,select,button{font:inherit;font-size:15px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff;color:var(--ink);min-height:40px}
+input[type=number]{width:90px}
+button{cursor:pointer;background:var(--blue);color:#fff;border:0;font-weight:600}
+button.ghost{background:#eef3f8;color:var(--ink)}button.danger{background:var(--bad)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #84caff;outline-offset:1px}
+.fig{position:relative;height:150px;border:1px solid var(--line);border-radius:10px;background:#fbfdff}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+#log{font-size:13px;max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+#log div{padding:6px 10px;border-bottom:1px solid var(--line)}#log div:last-child{border:0}
+#log time{color:var(--mute);margin-right:6px;font-variant-numeric:tabular-nums}
+.pin{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 2px 6px #0005}
+.pin b{transform:rotate(45deg);color:#fff;font:700 12px system-ui}
+.pin.s-ALARM,.pin.s-COLD{animation:pulse 1s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px #d92d2033}}
+@media (prefers-reduced-motion:reduce){.pin{animation:none!important}}
+#toast{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:2000}
+#toast div{background:#0a2540;color:#fff;padding:10px 14px;border-radius:10px;max-width:340px;box-shadow:0 6px 20px #0004;border-left:5px solid var(--bad)}
+.empty{padding:20px;color:var(--mute)}
+details summary{cursor:pointer;color:var(--blue);font-size:13px}
+/* Chế độ tài xế: 1 xe, chữ to, cảnh báo toàn màn hình */
+#drv{position:fixed;inset:0;z-index:3000;background:#0a2540;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
+#drv[hidden]{display:none}
+#drv .dtop{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
+#drv select{background:#12365c;color:#fff;border-color:#2b5785}
+#drvName{font-size:22px;font-weight:700}#drvCargo{color:#a9c2dc;font-size:15px;margin-top:-10px}
+#drvTemp{font-size:clamp(72px,22vw,160px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+#drvRate{font-size:22px;font-weight:600}
+#drvState{font-size:18px;padding:4px 14px;border-radius:99px;border:2px solid #fff}
+#drv .dtop select{flex:1;max-width:260px}#drv .dtop button{min-height:44px;font-size:15px;padding:6px 14px}
+#drvMsg{font-size:clamp(18px,4.6vw,28px);font-weight:700;max-width:760px;line-height:1.35}
+#drvBody{font-size:17px;max-width:640px;color:#e8eef5}
+#drv button{min-height:56px;font-size:19px;padding:10px 26px}
+#drvAck{background:#fff;color:#b42318}
+#drvNote{font-size:13px;color:#a9c2dc;max-width:560px}
+#drv.on{animation:flash 1s infinite}
+#drv.on.k-FAST,#drv.on.k-ALARM{background:#b42318}#drv.on.k-COLD{background:#53389e}#drv.on.k-SENSOR,#drv.on.k-OFFLINE{background:#93370d}
+@keyframes flash{50%{filter:brightness(1.25)}}
+@media (prefers-reduced-motion:reduce){#drv.on{animation:none}}
+.rate{font-size:12px;font-weight:700;color:var(--bad)}
+header button{min-height:34px;padding:4px 12px;font-size:13px}
+@media (max-width:1000px){main{grid-template-columns:1fr;grid-auto-rows:auto}#map{height:55vh}#list,#detail{border:0;border-top:1px solid var(--line);max-height:none}body{height:auto}}
+
+.leaflet-control-layers label{display:flex;align-items:center;gap:6px;margin:2px 0;font-size:13px}.leaflet-control-layers input{width:auto!important;min-height:0!important;height:auto;margin:0!important;padding:0}
+
+@media (max-width:1550px){header h1 small{display:none}}
+</style>
+<style>.cool{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.cool span{font-size:13px;font-weight:600;padding:4px 10px;border-radius:99px;background:#eef2f6;color:#475467}.cool span.on{background:#1d4ed8;color:#fff}.cool span.on.main{background:#079455}.bk{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;background:#1d4ed8;color:#fff}#drvCool{font-size:17px;font-weight:700;padding:6px 14px;border-radius:10px;background:rgba(255,255,255,.15)}</style>
+</head>
+<body>
+<header>
+  <h1>Cold Chain<span class="h1b"> · Dashboard nhân viên</span><small>Vị trí xe, nhiệt độ thùng, tốc độ tăng nhiệt và ngưỡng riêng từng xe</small></h1>
+  <div class="stats">
+    <span class="pill" id="conn"><span class="dot" id="connDot"></span><span id="connTxt">Chưa kết nối</span></span>
+    <span class="kpi">Xe<b id="kTotal">0</b></span>
+    <span class="kpi alert">Cảnh báo<b id="kAlert">0</b></span>
+    <span class="kpi">Mất tín hiệu<b id="kOff">0</b></span>
+    <input type="checkbox" id="simToggle" hidden>
+  </div>
+  <div class="acts">
+    <button id="bConn" class="b-conn"><i>🔌</i><span class="t">Kết nối chip</span></button>
+    <button id="bAdd" class="b-add"><i>＋</i><span class="t">Đăng ký xe</span></button>
+    <button class="ghost" id="bNotify"><i>🔔</i><span class="t">Bật thông báo</span></button>
+    <button id="bDriver"><i>🚚</i><span class="t">Màn hình tài xế</span></button>
+  </div>
+</header>
+<main>
+  <section id="list" aria-label="Danh sách xe"></section>
+  <section id="map" aria-label="Bản đồ"></section>
+  <section id="detail" aria-label="Chi tiết xe"><div class="empty">Chọn một xe trên bản đồ hoặc danh sách.</div></section>
+</main>
+<div id="toast" aria-live="polite"></div>
+<section id="drv" hidden aria-live="assertive" aria-label="Màn hình tài xế">
+  <div class="dtop"><select id="drvSel" aria-label="Xe của tôi"></select><button class="ghost" id="drvExit">Về dashboard</button></div>
+  <div id="drvName"></div><div id="drvCargo"></div>
+  <div id="drvTemp">–</div>
+  <div id="drvRate"></div>
+  <span id="drvState" class="chip"></span>
+  <div id="drvCool"></div>
+  <div id="drvMsg"></div><div id="drvBody"></div>
+  <button id="drvStart" hidden>Bấm để bật âm thanh cảnh báo</button>
+  <button id="drvAck" hidden>Đã biết – tắt còi</button>
+  <div id="drvNote">Giữ màn hình này mở trên điện thoại tài xế. Khi nhiệt thùng tăng quá nhanh hoặc vượt ngưỡng: màn hình đỏ, điện thoại kêu, rung và hiện thông báo.</div>
+</section>
+
+<style>
+#addDlg{border:0;border-radius:14px;padding:0;width:min(440px,94vw);box-shadow:0 20px 50px rgba(0,0,0,.35)}
+#addDlg::backdrop{background:rgba(15,27,45,.45)}
+#addDlg form{padding:18px 20px;display:grid;gap:10px}
+#addDlg h2{margin:0 0 2px;font-size:18px}
+#addDlg label{display:grid;gap:4px;font-size:13px;color:#475467;font-weight:600}
+#addDlg input,#addDlg select{width:100%;box-sizing:border-box}
+#addDlg .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#addDlg .kind{display:flex;gap:8px}#addDlg .kind input{width:18px;height:18px;min-height:0;margin:0;flex:none}#addDlg .kind label{flex:1;display:flex;align-items:center;gap:6px;border:1px solid #d0d5dd;border-radius:8px;padding:8px;font-weight:600;color:#101828;cursor:pointer}
+#addDlg .note{font-size:12.5px;color:#667085;background:#f2f4f7;border-radius:8px;padding:8px 10px}
+#addDlg .act{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+</style>
+<dialog id="addDlg"><form method="dialog" id="addForm">
+  <h2>Đăng ký xe (thiết bị ESP32)</h2>
+  <div class="kind">
+    <label style="display:none"><input type="radio" name="kind" value="sim"> Xe mô phỏng</label>
+    <label><input type="radio" name="kind" value="real" checked> Thiết bị ESP32 (mạch thật)</label>
+  </div>
+  <div class="two">
+    <label>Mã xe (TRUCK_ID)<input id="aId" required pattern="[a-z0-9_-]{2,20}" placeholder="truck05"></label>
+    <label>Tên hiển thị<input id="aName" required placeholder="Xe 05 · Đà Lạt"></label>
+  </div>
+  <label>Loại hàng (ngưỡng nhiệt)<select id="aCargo"></select></label>
+  <div class="two" id="aRouteBox" style="display:none">
+    <label>Điểm đi<select id="aFrom"></select></label>
+    <label>Điểm đến<select id="aTo"></select></label>
+  </div>
+  <div class="note" id="aNote"></div>
+  <div class="act"><button type="button" class="ghost" id="aCancel">Huỷ</button><button type="submit" id="aOk">Thêm xe</button></div>
+</form></dialog>
+
+<style>
+#connDlg{border:0;border-radius:14px;padding:0;width:min(560px,96vw);max-height:92vh;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+#connDlg::backdrop{background:rgba(15,27,45,.45)}
+#connDlg .in{padding:18px 20px;display:grid;gap:12px}
+#connDlg h2{margin:0;font-size:19px}#connDlg h3{margin:0 0 6px;font-size:15px}
+#connDlg .sec{border:1px solid #e4e7ec;border-radius:12px;padding:12px 14px}
+#connDlg .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#connDlg .row>*{flex:1 1 140px}
+#connDlg p{margin:4px 0;font-size:13.5px;color:#475467}
+#connDlg .st{font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px;background:#f2f4f7;color:#475467;flex:none}
+#connDlg .st.ok{background:#dcfae6;color:#067647}#connDlg .st.bad{background:#fee4e2;color:#b42318}
+#usbLog{background:#0b1220;color:#b7f7c9;font:12px/1.45 ui-monospace,Consolas,monospace;border-radius:8px;padding:8px;height:110px;overflow:auto;white-space:pre-wrap;margin-top:8px}
+#connDlg ol{margin:4px 0 0;padding-left:20px;font-size:13.5px;color:#344054}
+#connDlg code{background:#f2f4f7;padding:1px 5px;border-radius:4px}
+</style>
+<dialog id="connDlg"><div class="in">
+  <div class="row"><h2 style="flex:1">Kết nối chip ESP32 với app</h2><button class="ghost" id="cClose" style="flex:none">Đóng</button></div>
+
+  <div class="sec">
+    <div class="row"><h3 style="flex:1">① Qua cáp USB – không cần WiFi</h3><span class="st" id="usbSt">Chưa kết nối</span></div>
+    <p>Cắm cáp USB từ chip vào máy này, bấm nút dưới rồi chọn cổng <b>USB-SERIAL CH340 (COMx)</b>. Xe hiện trên bản đồ, đổi ngưỡng / tắt còi trực tiếp. Cần Chrome hoặc Edge trên máy tính; tắt Serial Monitor của VS Code trước (2 phần mềm không dùng chung 1 cổng).</p>
+    <div class="row"><button id="usbBtn">Kết nối qua USB</button></div>
+    <div id="usbLog"></div>
+  </div>
+
+  <div class="sec">
+    <div class="row"><h3 style="flex:1">② Cài WiFi cho chip</h3><span class="st" id="wifiSt">–</span></div>
+    <p>Sau khi kết nối USB ở bước ①, nhập WiFi (sóng 2,4 GHz, có thể là điểm phát của điện thoại). Chip nhớ WiFi này, lần sau tự vào – không phải sửa code nữa.</p>
+    <div class="row"><select id="wSel"><option value="">– Chọn WiFi quanh chip –</option></select><button class="ghost" id="wScan" style="flex:0 0 auto">Dò WiFi</button></div>
+    <div class="row"><input id="wSsid" placeholder="Tên WiFi"><input id="wPass" type="password" placeholder="Mật khẩu"></div>
+    <div class="row"><button id="wSend">Gửi WiFi cho chip</button></div>
+  </div>
+
+  <div class="sec">
+    <h3>③ Không có cáp? Cài WiFi bằng điện thoại</h3>
+    <ol>
+      <li>Chip chưa vào được WiFi khoảng 15 giây sẽ tự phát WiFi <b>ColdChain-truck01</b> (mật khẩu <code>12345678</code>).</li>
+      <li>Điện thoại bắt WiFi đó → trang cài đặt tự mở (nếu không, mở trình duyệt vào <b>192.168.4.1</b>).</li>
+      <li>Chọn WiFi, nhập mật khẩu → <b>Lưu &amp; kết nối</b>. Xong chip tự tắt WiFi cài đặt.</li>
+    </ol>
+  </div>
+
+  <div class="sec">
+    <div class="row"><h3 style="flex:1">④ Qua Internet (MQTT) – dùng khi chạy thật</h3><span class="st" id="mqSt">–</span></div>
+    <p>Chip đã vào WiFi sẽ gửi dữ liệu lên máy chủ MQTT; mọi máy mở web này (máy nhân viên, điện thoại tài xế) đều thấy xe và gửi lệnh được, ở bất kỳ đâu.</p>
+  </div>
+</div></dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+{
+// ===================== Cấu hình =====================
+const PREFIX = 'dacn/cc28-7351';                       // phải trùng TOPIC_PREFIX trong firmware
+const BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
+const OFFLINE_MS = 30000;                               // 30 s không có telemetry -> mất tín hiệu
+const RATE_LIMIT = 1.0;                                 // °C/phút – phải trùng RATE_LIMIT trong firmware
+const PRESETS = [
+  { name: 'Vắc xin (2…8 °C)', tmin: 2, tmax: 8 },
+  { name: 'Rau quả tươi (0…4 °C)', tmin: 0, tmax: 4 },
+  { name: 'Thịt cá đông lạnh (−25…−15 °C)', tmin: -25, tmax: -15 },
+  { name: 'Kem (−30…−18 °C)', tmin: -30, tmax: -18 },
+  { name: 'Dược phẩm thường (15…25 °C)', tmin: 15, tmax: 25 },
+];
+const STATE_VI = { NORMAL: 'Bình thường', WARNING: 'Sắp vượt ngưỡng', ALARM: 'Quá nóng', COLD: 'Quá lạnh', OFFLINE: 'Mất tín hiệu' };
+const EVENT_VI = {
+  RISE_FAST: 'NHIỆT ĐỘ TĂNG QUÁ NHANH', RISE_NORMAL: 'Tốc độ tăng nhiệt trở lại bình thường',
+  POWER_LOSS: 'Mất nguồn xe tải – đang chạy pin dự phòng', POWER_RESTORED: 'Có lại nguồn xe tải',
+  BATTERY_LOW: 'Pin dự phòng yếu', SENSOR_FAULT: 'Lỗi cảm biến nhiệt', SENSOR_OK: 'Cảm biến hoạt động lại',
+  MAIN_COOLING_OFF: 'Máy lạnh chính tắt', MAIN_COOLING_ON: 'Máy lạnh chính bật lại', THRESHOLD_CHANGED: 'Thiết bị đã nhận ngưỡng mới',
+  ALARM: 'Quá nóng', COLD: 'Quá lạnh', WARNING: 'Sắp vượt ngưỡng', NORMAL: 'Về bình thường'
+};
+
+// ===================== Tiện ích =====================
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (v, d = 1) => (v == null || isNaN(v)) ? '–' : Number(v).toFixed(d);
+const now = () => Date.now();
+const hhmmss = t => new Date(t).toLocaleTimeString('vi-VN');
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+                set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+
+// Cùng logic hysteresis với firmware V4 -> dùng cho xe mô phỏng và để kiểm tra chéo
+function evalState(prev, t, tmin, tmax, fast = false) {
+  if (t > tmax || (fast && t >= tmin)) return 'ALARM';
+  if (t < tmin) return 'COLD';
+  switch (prev) {
+    case 'ALARM':   return t < tmax - 2 ? 'NORMAL' : 'ALARM';
+    case 'COLD':    return t > tmin + 1 ? 'NORMAL' : 'COLD';
+    case 'WARNING': return (t < tmax - 2 && t > tmin + 1) ? 'NORMAL' : 'WARNING';
+    default:        return (t > tmax - 1 || t < tmin + 0.5) ? 'WARNING' : 'NORMAL';
+  }
+}
+
+function setBtn(id, icon, txt) { const b = $(id); if (!b) return; b.innerHTML = `<i>${icon}</i><span class="t">${esc(txt)}</span>`; b.title = txt; }
+// ===================== Dữ liệu xe =====================
+const trucks = {};            // id -> xe
+const meta = store.get('cc-meta', {});   // tên, hàng hóa đặt trên web
+let selected = null;
+
+function getTruck(id, source) {
+  if (!trucks[id]) {
+    const m = meta[id] || {};
+    trucks[id] = { id, source, name: m.name || id.toUpperCase().replace('TRUCK', 'Xe '), cargo: m.cargo || '',
+      tmin: m.tmin ?? 2, tmax: m.tmax ?? 8, temp: null, state: 'NORMAL', lat: null, lon: null, spd: 0, fix: false,
+      rate: 0, fast: false, fastAt: 0, main: true, backup: false, alarm: false, sensor_ok: true,
+      lastSeen: 0, online: true, hist: [], track: [], marker: null, line: null };
+  }
+  return trucks[id];
+}
+const effState = t => (t.source !== 'sim' && (!t.online || now() - t.lastSeen > OFFLINE_MS)) ? 'OFFLINE' : t.state;
+
+// ===================== Nhật ký + thông báo =====================
+const logs = [];
+function addLog(truckId, text, level = 'info') {
+  logs.unshift({ t: now(), truckId, text, level });
+  if (logs.length > 200) logs.pop();
+  if (level === 'alert') toast(`${trucks[truckId]?.name || truckId}: ${text}`);
+  renderLog();
+}
+// [Ưu tiên 1] nhiệt tăng quá nhanh: ghi nhật ký + thông báo (gọi từ event RISE_FAST hoặc telemetry fast=true, chống trùng 20 s)
+function onFast(t, rate, temp) {
+  if (rate != null) t.rate = rate; if (temp != null) t.temp = temp;
+  t.fast = true;
+  if (now() - t.fastAt < 20000) return;
+  t.fastAt = now();
+  addLog(t.id, `${EVENT_VI.RISE_FAST}: +${fmt(t.rate)} °C/phút (${fmt(t.temp)} °C)`, 'alert');
+  if (drvId !== t.id || $('drv').hidden) sysNotify(`${t.name}: nhiệt thùng tăng quá nhanh`, `+${fmt(t.rate)} °C/phút, hiện ${fmt(t.temp)} °C (an toàn ${fmt(t.tmin)}…${fmt(t.tmax)} °C)`, 'fast-' + t.id);
+  scheduleRender();
+}
+function sysNotify(title, body, tag) {          // thông báo hệ thống (điện thoại/máy tính) khi đã cho phép
+  try { if ('Notification' in window && Notification.permission === 'granted') new Notification(title, { body, tag, requireInteraction: true }); } catch {}
+}
+function toast(msg) {
+  const d = document.createElement('div'); d.textContent = msg; $('toast').prepend(d);
+  setTimeout(() => d.remove(), 6000); beep();
+}
+let audio = null;
+document.addEventListener('click', () => { try { audio = audio || new AudioContext(); } catch {} }, { once: true });
+function beep() {
+  if (!audio) return;
+  try { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = 1200; g.gain.value = .08;
+        o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + .25); } catch {}
+}
+
+// ===================== Bản đồ =====================
+const CITIES = [['TP.HCM',10.7769,106.7009],['Thủ Dầu Một',10.9804,106.6519],['Biên Hòa',10.9574,106.8427],['Vũng Tàu',10.346,107.0843],
+  ['Tân An',10.5354,106.413],['Mỹ Tho',10.36,106.36],['Bến Tre',10.2434,106.3756],['Vĩnh Long',10.2537,105.9722],['Cần Thơ',10.0452,105.7469],
+  ['Cao Lãnh',10.4602,105.6329],['Long Xuyên',10.3864,105.4351],['Rạch Giá',10.0125,105.0809],['Sóc Trăng',9.6025,105.9739],['Cà Mau',9.1769,105.1524],
+  ['Tây Ninh',11.31,106.0983],['Phan Thiết',10.9289,108.1021],['Đà Lạt',11.9404,108.4583]];
+
+const map = L.map('map', { zoomControl: true }).setView([10.72, 106.66], 10);
+
+// ---- Nền bản đồ: Vệ tinh (như Google Maps) / Đường phố – ảnh lấy trực tuyến từ Esri, cần internet ----
+const ESRI = n => `https://server.arcgisonline.com/ArcGIS/rest/services/${n}/MapServer/tile/{z}/{y}/{x}`;
+const BASE = {
+  'Vệ tinh + tên đường': L.layerGroup([
+    L.tileLayer(ESRI('World_Imagery'), { maxZoom: 19, attribution: 'Ảnh vệ tinh &copy; Esri, Maxar, Earthstar Geographics' }),
+    L.tileLayer(ESRI('Reference/World_Transportation'), { maxZoom: 19, opacity: .9 }),
+    L.tileLayer(ESRI('Reference/World_Boundaries_and_Places'), { maxZoom: 19 })]),
+  'Vệ tinh (không chữ)': L.tileLayer(ESRI('World_Imagery'), { maxZoom: 19, attribution: 'Ảnh vệ tinh &copy; Esri, Maxar, Earthstar Geographics' }),
+  'Đường phố': L.tileLayer(ESRI('World_Street_Map'), { maxZoom: 19, attribution: 'Bản đồ &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors' }),
+};
+const baseName = BASE[store.get('cc-base', '')] ? store.get('cc-base', '') : 'Vệ tinh + tên đường';
+BASE[baseName].addTo(map);
+L.control.layers(BASE, null, { position: 'topright', collapsed: innerWidth < 700 }).addTo(map);
+map.on('baselayerchange', e => store.set('cc-base', e.name));
+const COLORS = { NORMAL: '#079455', WARNING: '#dc6803', ALARM: '#d92d20', COLD: '#6941c6', OFFLINE: '#7a8699' };
+let fitted = false;
+
+function drawOnMap(t) {
+  if (t.lat == null) return;
+  const st = effState(t), short = t.id.replace(/\D/g, '').slice(-2) || t.id.slice(0, 2);
+  const icon = L.divIcon({ className: '', iconSize: [34, 34], iconAnchor: [17, 34],
+    html: `<div class="pin s-${st}" style="background:${COLORS[st]}"><b>${esc(short)}</b></div>` });
+  const tip = `<b>${esc(t.name)}</b><br>${fmt(t.temp)} °C · ${STATE_VI[st]}<br>Ngưỡng ${fmt(t.tmin)}…${fmt(t.tmax)} °C${t.backup ? '<br><b>Máy nén dự phòng: đang chạy</b>' : ''}`;
+  if (!t.marker) {
+    t.marker = L.marker([t.lat, t.lon], { icon }).addTo(map).on('click', () => select(t.id));
+    t.line = L.polyline([], { color: COLORS[st], weight: 4, opacity: .55 }).addTo(map);
+  }
+  t.marker.setLatLng([t.lat, t.lon]).setIcon(icon).bindTooltip(tip);
+  t.line.setLatLngs(t.track).setStyle({ color: COLORS[st] });
+  if (!fitted) { fitted = true; map.setView([t.lat, t.lon], 11); }
+}
+
+// ===================== Nhận dữ liệu (chung cho MQTT và mô phỏng) =====================
+function ingest(id, d, source) {
+  const t = getTruck(id, source);
+  const prevState = t.lastSeen ? effState(t) : null;   // xe mới: chưa có trạng thái trước
+  const prevBackup = t.lastSeen ? t.backup : undefined;
+  Object.assign(t, {
+    temp: d.temp ?? t.temp, state: d.state || t.state, main: d.main ?? t.main, backup: d.backup ?? t.backup,
+    alarm: d.alarm ?? t.alarm, sensor_ok: d.sensor_ok ?? t.sensor_ok, rate: d.rate ?? t.rate,
+    fix: d.fix ?? t.fix, spd: d.spd ?? t.spd,
+    lastSeen: now(), online: true, source
+  });
+  if (source === 'mqtt' && d.tmin != null) { t.devTmin = d.tmin; t.devTmax = d.tmax; syncThreshold(t); }
+  if (d.lat != null && d.lon != null) {
+    t.lat = +d.lat; t.lon = +d.lon;
+    const last = t.track[t.track.length - 1];
+    if (!last || last[0] !== t.lat || last[1] !== t.lon) { t.track.push([t.lat, t.lon]); if (t.track.length > 300) t.track.shift(); }
+  }
+  if (t.temp != null) { t.hist.push([now(), t.temp]); if (t.hist.length > 240) t.hist.shift(); }
+  // Kiểm tra chéo trên web theo ngưỡng của xe (không phụ thuộc thiết bị)
+  if (source === 'mqtt' && t.temp != null) {
+    const webState = (t.temp > t.tmax) ? 'ALARM' : (t.temp < t.tmin) ? 'COLD' : null;
+    if (webState && t.state !== webState && !t.webFlag) { t.webFlag = true; addLog(id, `Web phát hiện ${STATE_VI[webState].toLowerCase()} (${fmt(t.temp)} °C, ngưỡng web ${t.tmin}…${t.tmax})`, 'alert'); }
+    if (!webState) t.webFlag = false;
+  }
+  if (t.lastSeen && prevBackup !== undefined && prevBackup !== t.backup)
+    addLog(id, t.backup ? 'BẬT máy nén dự phòng (làm mát thêm)' : 'Tắt máy nén dự phòng', t.backup ? 'alert' : 'info');
+  const wasFast = t.fast; t.fast = !!(d.fast ?? t.fast);
+  if (t.fast && !wasFast) onFast(t);
+  if (!t.fast && wasFast) addLog(id, EVENT_VI.RISE_NORMAL);
+  const st = effState(t);
+  if (prevState && st !== prevState) {
+    const lv = (st === 'ALARM' || st === 'COLD') ? 'alert' : 'info';
+    addLog(id, `${STATE_VI[prevState]} → ${STATE_VI[st]} (${fmt(t.temp)} °C)`, lv);
+  }
+  drawOnMap(t); scheduleRender();
+}
+
+// ===================== Ngưỡng: WEB/APP QUYẾT ĐỊNH, chip làm theo =====================
+// Đặt ngưỡng trên web -> đánh dấu "chờ đồng bộ" -> gửi xuống chip; chip chưa nhận (mất mạng, tắt máy)
+// thì cứ 10 s gửi lại khi chip online. Khi không có thay đổi đang chờ, web hiển thị đúng ngưỡng chip đang chạy
+// (ngưỡng do web gửi lần trước, chip lưu trong bộ nhớ để vẫn tự báo động khi mất mạng).
+function syncThreshold(t) {
+  const m = meta[t.id];
+  if (m?.sync) {
+    if (Math.abs(t.devTmin - m.tmin) < 0.05 && Math.abs(t.devTmax - m.tmax) < 0.05) {
+      m.sync = false; store.set('cc-meta', meta); addLog(t.id, `Chip đã dùng ngưỡng ${fmt(m.tmin)}…${fmt(m.tmax)} °C`);
+    } else if (!t.syncAt || now() - t.syncAt > 10000) {
+      t.syncAt = now(); sendCmd(t, { tmin: m.tmin, tmax: m.tmax }, `đồng bộ ngưỡng ${m.tmin}…${m.tmax} °C`);
+    }
+    t.tmin = m.tmin; t.tmax = m.tmax;
+  } else {
+    t.tmin = t.devTmin; t.tmax = t.devTmax;
+    if (m && (m.tmin !== t.devTmin || m.tmax !== t.devTmax)) { m.tmin = t.devTmin; m.tmax = t.devTmax; store.set('cc-meta', meta); }
+  }
+}
+
+// ===================== MQTT =====================
+let client = null, brokerIdx = 0, cmdSeq = Math.floor(Math.random() * 1000);
+const pending = {};
+function setConn(txt, color) { $('connTxt').textContent = txt; $('connDot').style.background = color; }
+function connect() {
+  if (!window.mqtt) { setConn('Không tải được thư viện MQTT', '#d92d20'); return; }
+  const url = BROKERS[brokerIdx];
+  setConn('Đang kết nối ' + new URL(url.replace('wss', 'https')).hostname, '#dc6803');
+  client = mqtt.connect(url, { clientId: 'cc-web-' + Math.random().toString(16).slice(2, 10), reconnectPeriod: 4000, connectTimeout: 8000 });
+  client.on('connect', () => {
+    setConn('MQTT: ' + new URL(url.replace('wss', 'https')).hostname, '#12b76a');
+    client.subscribe([`${PREFIX}/+/telemetry`, `${PREFIX}/+/event`, `${PREFIX}/+/lwt`, `${PREFIX}/+/ack`]);
+  });
+  client.on('offline', () => setConn('Mất kết nối MQTT – đang thử lại', '#d92d20'));
+  client.on('error', () => setConn('Lỗi MQTT', '#d92d20'));
+  let fails = 0;
+  client.on('close', () => { if (++fails >= 3 && !client.connected) { client.end(true); brokerIdx = (brokerIdx + 1) % BROKERS.length; connect(); } });
+  client.on('message', (topic, buf) => {
+    const [, , id, kind] = topic.split('/');
+    if (!id || !/^[\w-]{1,32}$/.test(id)) return;
+    if (usb.id === id && usb.on && kind !== 'ack') return;     // xe đang nối USB: lấy dữ liệu từ USB (nhanh hơn, không trùng)
+    onDevice(id, kind, buf.toString());
+  });
+}
+// Xử lý bản tin từ chip – dùng chung cho MQTT (Internet) và cáp USB
+function onDevice(id, kind, txt) {
+  {
+    if (kind === 'lwt') {
+      const t = getTruck(id, 'mqtt'); const was = t.online; t.online = txt === 'online';
+      if (was !== t.online) addLog(id, t.online ? 'Thiết bị trực tuyến' : 'Thiết bị mất kết nối (LWT)', t.online ? 'info' : 'alert');
+      if (t.online) t.lastSeen = now();
+      drawOnMap(t); scheduleRender(); return;
+    }
+    let d; try { d = JSON.parse(txt); } catch { return; }
+    if (kind === 'telemetry') { ingest(id, d, 'mqtt'); trucks[id].via = usb.on && usb.id === id ? 'usb' : 'mqtt'; }
+    else if (kind === 'event') {
+      const alertTypes = ['SENSOR_FAULT', 'ALARM', 'COLD', 'MAIN_COOLING_OFF'];
+      if (d.type === 'RISE_FAST') { const t = getTruck(id, 'mqtt'); onFast(t, d.rate, d.temp); return; }
+      if (d.type === 'RISE_NORMAL') return;           // telemetry fast=false sẽ ghi nhật ký
+      if (!['ALARM', 'COLD', 'WARNING', 'NORMAL'].includes(d.type))   // đổi trạng thái đã ghi qua telemetry
+        addLog(id, (EVENT_VI[d.type] || d.type) + (d.temp != null ? ` (${fmt(d.temp)} °C)` : ''), alertTypes.includes(d.type) ? 'alert' : 'info');
+    } else if (kind === 'ack') {
+      const p = pending[d.id]; if (!p) return;
+      clearTimeout(p.timer); delete pending[d.id];
+      addLog(id, `Thiết bị xác nhận lệnh ${p.desc} sau ${now() - p.sent} ms` + (d.ok === false ? ' – BỊ TỪ CHỐI (ngưỡng không hợp lệ)' : ''), d.ok === false ? 'alert' : 'info');
+      if (d.tmin != null) { const t = getTruck(id, 'mqtt'); t.devTmin = d.tmin; t.devTmax = d.tmax; if (meta[id]?.sync && d.ok === false) { meta[id].sync = false; store.set('cc-meta', meta); } syncThreshold(t); scheduleRender(); }
+    }
+  }
+}
+function sendCmd(t, payload, desc) {
+  if (t.source === 'sim') { simCommand(t, payload); addLog(t.id, `Đã áp dụng ${desc} (xe mô phỏng)`); return; }
+  const viaUsb = usb.on && usb.id === t.id;
+  if (!viaUsb && (!client || !client.connected)) { addLog(t.id, `Chưa gửi được ${desc}: chưa kết nối MQTT / USB`, 'alert'); return; }
+  const id = ++cmdSeq;
+  if (viaUsb) usbWrite({ id, ...payload });
+  else client.publish(`${PREFIX}/${t.id}/cmd`, JSON.stringify({ id, ...payload }));
+  pending[id] = { sent: now(), desc, timer: setTimeout(() => { delete pending[id]; addLog(t.id, `Lệnh ${desc} không được xác nhận sau 15 s (xe mất mạng?)`, 'alert'); }, 15000) };
+  addLog(t.id, `Đã gửi lệnh ${desc}` + (viaUsb ? ' (qua USB)' : ''));
+}
+
+// ===================== Xe mô phỏng (demo khi chưa có thiết bị) =====================
+const SIM = [
+  { id: 'truck02', name: 'Xe 02 · Bình Dương', cargo: 2, route: [[10.8031, 106.7148], [10.8505, 106.7529], [10.8998, 106.7134], [10.9415, 106.6886], [10.9804, 106.6519]] },
+  { id: 'truck03', name: 'Xe 03 · Vũng Tàu', cargo: 1, route: [[10.7870, 106.7495], [10.7642, 106.8433], [10.7055, 106.9900], [10.5955, 107.0560], [10.4570, 107.1310], [10.3460, 107.0843]] },
+  { id: 'truck04', name: 'Xe 04 · Cần Thơ', cargo: 0, route: [[10.7380, 106.6200], [10.6510, 106.4550], [10.5400, 106.4100], [10.3600, 106.3600], [10.2500, 105.9700], [10.0452, 105.7469]] },
+];
+const sim = {};
+function simInit() {
+  SIM.forEach(s => {
+    const p = PRESETS[s.cargo];
+    if (!meta[s.id]) meta[s.id] = { name: s.name, cargo: p.name, tmin: p.tmin, tmax: p.tmax };
+    sim[s.id] = { pos: Math.random() * (s.route.length - 1), dir: 1, temp: (p.tmin + p.tmax) / 2, fail: false, door: false, rh: [], fastUntil: 0, s };
+  });
+}
+function simCommand(t, p) {
+  const s = sim[t.id]; if (!s) return;
+  if (p.mute) { t.alarm = false; s.muted = true; }
+  if ('backup' in p) s.force = !!p.backup;
+  if ('main' in p) s.fail = !p.main;
+}
+function simTick() {
+  if (!$('simToggle').checked) return;
+  for (const id in sim) {
+    const s = sim[id], t = getTruck(id, 'sim'), r = s.s.route;
+    s.pos += 0.04 * s.dir;
+    if (s.pos >= r.length - 1) { s.pos = r.length - 1; s.dir = -1; } if (s.pos <= 0) { s.pos = 0; s.dir = 1; }
+    const i = Math.min(Math.floor(s.pos), r.length - 2), f = s.pos - i;
+    const lat = r[i][0] + (r[i + 1][0] - r[i][0]) * f, lon = r[i][1] + (r[i + 1][1] - r[i][1]) * f;
+    const mid = (t.tmin + t.tmax) / 2, backup = t.state === 'ALARM' || s.force;
+    s.temp += s.fail && !backup ? 0.35 : (mid - s.temp) * (backup ? 0.15 : 0.08);
+    if (s.door) s.temp += 0.3;                          // mở cửa thùng: khí nóng tràn vào
+    s.temp += (Math.random() - .5) * 0.05;
+    // tốc độ tăng nhiệt trên 30 s gần nhất (giống firmware)
+    s.rh.push([now(), s.temp]); while (s.rh.length > 2 && now() - s.rh[0][0] > 30000) s.rh.shift();
+    const span = (now() - s.rh[0][0]) / 60000, rate = span > 0.33 ? (s.temp - s.rh[0][1]) / span : 0;
+    if (rate >= RATE_LIMIT) s.fastUntil = now() + 30000;
+    else if (rate <= 0) s.fastUntil = 0;                // nhiệt đang giảm -> hết "tăng nhanh" ngay (giống firmware)
+    const fast = now() < s.fastUntil;
+    const state = evalState(t.state, s.temp, t.tmin, t.tmax, fast);
+    ingest(id, { temp: +s.temp.toFixed(1), rate: +rate.toFixed(1), fast, state, lat, lon, spd: 45, fix: true, main: !s.fail && state !== 'COLD',
+      backup: state === 'ALARM' || !!s.force, alarm: (state === 'ALARM' || state === 'COLD') && !s.muted, sensor_ok: true }, 'sim');
+    if (state !== 'ALARM' && state !== 'COLD') s.muted = false;
+  }
+}
+$('simToggle').addEventListener('change', e => {
+  for (const id in sim) { const t = trucks[id]; if (!t) continue; if (!e.target.checked) { t.marker && map.removeLayer(t.marker); t.line && map.removeLayer(t.line); delete trucks[id]; } }
+  if (selected && !trucks[selected]) selected = null; scheduleRender();
+});
+
+// ===================== Giao diện =====================
+let renderQueued = false;
+function scheduleRender() { if (!renderQueued) { renderQueued = true; requestAnimationFrame(() => { renderQueued = false; render(); }); } }
+function select(id) { selected = id; const t = trucks[id]; if (t?.lat != null) map.panTo([t.lat, t.lon]); render(); }
+
+function render() {
+  const list = Object.values(trucks).sort((a, b) => a.id.localeCompare(b.id));
+  $('kTotal').textContent = list.length;
+  $('kAlert').textContent = list.filter(t => ['ALARM', 'COLD'].includes(effState(t))).length;
+  $('kOff').textContent = list.filter(t => effState(t) === 'OFFLINE').length;
+  $('list').innerHTML = list.length ? list.map(t => {
+    const st = effState(t);
+    return `<div class="truck ${t.id === selected ? 'sel' : ''}" data-id="${esc(t.id)}" tabindex="0">
+      <div><div class="nm">${esc(t.name)}</div><span class="chip s-${st}">${STATE_VI[st]}</span>
+      ${t.backup ? '<span class="bk">Dự phòng BẬT</span>' : ''}${t.source === 'sim' ? '<span class="muted"> · mô phỏng</span>' : '<span class="muted"> · thiết bị thật</span>'}</div>
+      <div class="temp t-${st}">${fmt(t.temp)}°</div>
+      <div class="sub">Ngưỡng ${fmt(t.tmin)}…${fmt(t.tmax)} °C · ${t.fast ? `<span class="rate">↑ +${fmt(t.rate)} °C/phút – TĂNG NHANH</span>` : `${t.rate > 0 ? '+' : ''}${fmt(t.rate)} °C/phút`} · ${t.lastSeen ? hhmmss(t.lastSeen) : '–'}</div></div>`;
+  }).join('') : '<div class="empty"><b>Chưa có xe nào gửi dữ liệu.</b><br>Bật chip đã cài WiFi (xe tự hiện sau vài giây), hoặc bấm <b>🔌 Kết nối chip</b> để nối chip qua cáp USB.</div>';
+  renderDetail(); renderDriver();
+}
+$('list').addEventListener('click', e => { const c = e.target.closest('.truck'); if (c) select(c.dataset.id); });
+$('list').addEventListener('keydown', e => { const c = e.target.closest('.truck'); if (c && e.key === 'Enter') select(c.dataset.id); });
+
+let detailFor = null;
+function renderDetail() {
+  const t = trucks[selected], el = $('detail');
+  if (!t) { el.innerHTML = '<div class="empty">Chọn một xe trên bản đồ hoặc danh sách.</div>'; detailFor = null; return; }
+  const st = effState(t);
+  if (detailFor !== t.id) {        // dựng khung 1 lần, sau đó chỉ cập nhật số (không mất ô đang nhập)
+    detailFor = t.id;
+    el.innerHTML = `
+      <h2 id="dName"></h2><div class="muted" id="dSrc"></div>
+      <div class="row" style="margin-top:10px"><span class="big" id="dTemp"></span><span class="chip" id="dChip"></span></div>
+      <div class="muted" id="dRange"></div>
+      <div class="cool" id="dCool"></div>
+      <h3>Nhiệt độ gần đây (dải xanh = vùng an toàn)</h3><div class="fig"><canvas id="chart"></canvas></div>
+      <h3>Ngưỡng nhiệt của xe này</h3>
+      <div class="row"><select id="preset" aria-label="Loại hàng"><option value="">Chọn loại hàng…</option>${PRESETS.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join('')}</select></div>
+      <div class="row" style="margin-top:8px"><label>Thấp nhất <input type="number" step="0.5" id="tmin"></label><label>Cao nhất <input type="number" step="0.5" id="tmax"></label>
+      <button id="saveTh">Lưu &amp; gửi xuống xe</button></div>
+      <div class="muted" id="thNote" style="margin-top:4px"></div>
+      <h3>Trạng thái xe</h3><div class="grid2" id="dInfo"></div>
+      <h3>Điều khiển</h3>
+      <div class="row"><button class="ghost" id="bMute">Tắt còi</button><button class="ghost" id="bBkOn">Ép bật dự phòng</button><button class="ghost" id="bBkOff">Tắt dự phòng</button></div>
+      <div class="row" style="margin-top:8px" id="simBtns"></div>
+      <h3>Nhật ký cảnh báo (tất cả xe)</h3><div id="log"></div>`;
+    $('dName').textContent = t.name;
+    $('tmin').value = t.tmin; $('tmax').value = t.tmax;
+    $('preset').onchange = e => { const p = PRESETS[e.target.value]; if (p) { $('tmin').value = p.tmin; $('tmax').value = p.tmax; } };
+    $('saveTh').onclick = () => {
+      const lo = parseFloat($('tmin').value), hi = parseFloat($('tmax').value);
+      if (isNaN(lo) || isNaN(hi) || hi - lo < 3 || lo < -40 || hi > 50) { $('thNote').textContent = 'Ngưỡng không hợp lệ: cần −40…50 °C và cao hơn thấp ít nhất 3 °C.'; return; }
+      t.tmin = lo; t.tmax = hi; const p = PRESETS[$('preset').value];
+      meta[t.id] = { ...(meta[t.id] || {}), name: t.name, tmin: lo, tmax: hi, cargo: p ? p.name : (meta[t.id]?.cargo || ''), sync: t.source !== 'sim' };
+      store.set('cc-meta', meta); $('thNote').textContent = '';
+      t.syncAt = now(); sendCmd(t, { tmin: lo, tmax: hi }, `ngưỡng ${lo}…${hi} °C`);
+      scheduleRender();
+    };
+    $('bMute').onclick = () => sendCmd(t, { mute: 1 }, 'tắt còi');
+    $('bBkOn').onclick = () => sendCmd(t, { backup: 1 }, 'ép bật dự phòng');
+    $('bBkOff').onclick = () => sendCmd(t, { backup: 0 }, 'tắt dự phòng');
+    if (t.source === 'sim') {
+      $('simBtns').innerHTML = '<button class="danger" id="sDoor">Mô phỏng: mở cửa thùng</button><button class="ghost" id="sFail">Mô phỏng: hỏng máy lạnh</button>' + (sim[t.id]?.custom ? '<button class="ghost" id="sDel" style="color:#d92d20">Xoá xe này</button>' : '');
+      if ($('sDel')) $('sDel').onclick = e => { if (e.target.dataset.sure) removeTruck(t.id); else { e.target.dataset.sure = 1; e.target.textContent = 'Bấm lần nữa để xoá'; setTimeout(() => { if (e.target.isConnected) { delete e.target.dataset.sure; e.target.textContent = 'Xoá xe này'; } }, 4000); } };
+      $('sFail').onclick = () => { const s = sim[t.id]; s.fail = !s.fail; $('sFail').textContent = s.fail ? 'Sửa máy lạnh' : 'Mô phỏng: hỏng máy lạnh'; addLog(t.id, s.fail ? 'Máy lạnh chính tắt' : 'Máy lạnh chính bật lại', s.fail ? 'alert' : 'info'); };
+      $('sDoor').onclick = () => { const s = sim[t.id]; s.door = !s.door; $('sDoor').textContent = s.door ? 'Đóng cửa thùng' : 'Mô phỏng: mở cửa thùng'; addLog(t.id, s.door ? 'Mở cửa thùng (mô phỏng)' : 'Đóng cửa thùng (mô phỏng)'); };
+    }
+  }
+  $('dSrc').textContent = t.source === 'sim' ? 'Xe mô phỏng trên web' : `Thiết bị ESP32 · topic ${PREFIX}/${t.id}`;
+  $('dTemp').textContent = fmt(t.temp) + ' °C'; $('dTemp').className = 'big t-' + st;
+  $('dChip').textContent = STATE_VI[st]; $('dChip').className = 'chip s-' + st;
+  $('dCool').innerHTML = `<span class="${t.main ? 'on main' : ''}">Máy lạnh chính: ${t.main ? 'đang chạy' : 'tắt'}</span><span class="${t.backup ? 'on' : ''}">Máy nén dự phòng: ${t.backup ? 'ĐANG CHẠY' : 'tắt'}</span>`;
+  const devTh = meta[t.id]?.sync ? ` · ⏳ đang gửi xuống chip (chip còn dùng ${fmt(t.devTmin)}…${fmt(t.devTmax)} °C)` : t.devTmin != null ? ' · ✓ chip đang dùng ngưỡng này' : '';
+  $('dRange').textContent = `An toàn ${fmt(t.tmin)}…${fmt(t.tmax)} °C${meta[t.id]?.cargo ? ' · ' + meta[t.id].cargo : ''}${devTh}`;
+  const rows = [
+    ['Tăng nhiệt', `${t.rate > 0 ? '+' : ''}${fmt(t.rate)} °C/phút${t.fast ? ' – QUÁ NHANH' : ''}`], ['Ngưỡng báo tăng nhanh', `≥ ${fmt(RATE_LIMIT)} °C/phút`],
+    ['Vị trí (chip mô phỏng tuyến)', t.lat != null ? `${t.lat.toFixed(5)}, ${t.lon.toFixed(5)}` : 'Chưa có'], ['Tốc độ xe', `${fmt(t.spd, 0)} km/h`],
+    ['Cảm biến', t.sensor_ok ? 'Hoạt động' : 'LỖI'],
+    ['Máy lạnh chính', t.main ? 'Đang chạy' : 'Tắt'], ['Máy dự phòng', t.backup ? 'Đang chạy' : 'Tắt'],
+    ['Còi cabin', t.alarm ? 'Đang kêu' : 'Tắt'], ['Cập nhật', t.lastSeen ? hhmmss(t.lastSeen) : '–'],
+  ];
+  $('dInfo').innerHTML = rows.map(([k, v]) => `<span>${k}</span><b>${esc(v)}</b>`).join('');
+  drawChart(t); renderLog();
+}
+
+function drawChart(t) {
+  const c = $('chart'); if (!c) return;
+  const W = c.clientWidth, H = c.clientHeight, dpr = devicePixelRatio || 1;
+  c.width = W * dpr; c.height = H * dpr; const g = c.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, W, H);
+  const pts = t.hist; if (pts.length < 2) { g.fillStyle = '#5b6b80'; g.font = '13px system-ui'; g.fillText('Đang thu thập dữ liệu…', 12, 24); return; }
+  const vals = pts.map(p => p[1]).concat([t.tmin, t.tmax]);
+  const lo = Math.min(...vals) - 1, hi = Math.max(...vals) + 1, pad = 30;
+  const x = i => pad + (W - pad - 8) * i / (pts.length - 1), y = v => 8 + (H - 24) * (hi - v) / (hi - lo);
+  g.fillStyle = '#07945518'; g.fillRect(pad, y(t.tmax), W - pad - 8, y(t.tmin) - y(t.tmax));
+  g.strokeStyle = '#07945588'; g.setLineDash([4, 4]);
+  [t.tmin, t.tmax].forEach(v => { g.beginPath(); g.moveTo(pad, y(v)); g.lineTo(W - 8, y(v)); g.stroke(); });
+  g.setLineDash([]); g.fillStyle = '#5b6b80'; g.font = '11px system-ui';
+  g.fillText(fmt(t.tmax, 0), 4, y(t.tmax) + 4); g.fillText(fmt(t.tmin, 0), 4, y(t.tmin) + 4);
+  g.strokeStyle = '#0b6bcb'; g.lineWidth = 2; g.beginPath();
+  pts.forEach((p, i) => i ? g.lineTo(x(i), y(p[1])) : g.moveTo(x(i), y(p[1]))); g.stroke();
+  const lastV = pts[pts.length - 1][1]; g.fillStyle = COLORS[effState(t)];
+  g.beginPath(); g.arc(x(pts.length - 1), y(lastV), 4, 0, 7); g.fill();
+}
+function renderLog() {
+  const el = $('log'); if (!el) return;
+  el.innerHTML = logs.length ? logs.slice(0, 80).map(l => `<div><time>${hhmmss(l.t)}</time><b>${esc(trucks[l.truckId]?.name || l.truckId)}</b>: <span style="color:${l.level === 'alert' ? '#d92d20' : 'inherit'}">${esc(l.text)}</span></div>`).join('') : '<div class="muted">Chưa có sự kiện.</div>';
+}
+
+// ===================== [Ưu tiên 1] Chế độ tài xế =====================
+let drvId = null, drvAckKey = null, drvKey = null, drvTimer = null, drvAudioOk = false;
+function askNotify() {
+  try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().then(updNotifyBtn); } catch {}
+}
+function updNotifyBtn() {
+  const p = ('Notification' in window) ? Notification.permission : 'unsupported';
+  if (p === 'granted') setBtn('bNotify', '🔔', 'Thông báo: bật'); else if (p === 'denied') setBtn('bNotify', '🔕', 'Thông báo bị chặn'); else if (p === 'unsupported') setBtn('bNotify', '🔕', 'Không hỗ trợ'); else setBtn('bNotify', '🔔', 'Bật thông báo');
+}
+$('bNotify').onclick = () => { askNotify(); try { audio = audio || new AudioContext(); } catch {} };
+updNotifyBtn();
+function openDriver(id) {
+  drvId = id || selected || Object.keys(trucks).find(k => trucks[k].source === 'mqtt') || Object.keys(trucks)[0] || 'truck01';
+  drvAckKey = null; drvKey = null;
+  $('drv').hidden = false; history.replaceState(null, '', '#driver=' + drvId);
+  renderDriver();
+}
+$('bDriver').onclick = () => { try { audio = audio || new AudioContext(); drvAudioOk = true; } catch {} askNotify(); openDriver(); };
+$('drvExit').onclick = () => { $('drv').hidden = true; drvId = null; stopDrvAlarm(); history.replaceState(null, '', location.pathname + location.search); };
+$('drvSel').onchange = e => { drvId = e.target.value; drvAckKey = null; drvKey = null; history.replaceState(null, '', '#driver=' + drvId); renderDriver(); };
+$('drvStart').onclick = () => { try { audio = audio || new AudioContext(); audio.resume(); drvAudioOk = true; } catch {} askNotify(); renderDriver(); };
+$('drvAck').onclick = () => {
+  const t = trucks[drvId]; drvAckKey = drvKey; stopDrvAlarm();
+  if (t && drvKey !== 'OFFLINE') sendCmd(t, { mute: 1 }, 'tắt còi (tài xế)');
+  renderDriver();
+};
+function stopDrvAlarm() { clearInterval(drvTimer); drvTimer = null; $('drv').classList.remove('on'); }
+function drvAlarmKey(t) {
+  const st = effState(t);
+  if (st === 'OFFLINE') return 'OFFLINE';
+  if (t.fast) return 'FAST';
+  if (st === 'ALARM') return 'ALARM';
+  if (st === 'COLD') return 'COLD';
+  if (!t.sensor_ok) return 'SENSOR';
+  return null;
+}
+function drvText(t, k) {
+  const cargo = meta[t.id]?.cargo ? meta[t.id].cargo.replace(/\s*\(.*\)/, '') : 'Hàng';
+  const rng = `an toàn ${fmt(t.tmin)}…${fmt(t.tmax)} °C`;
+  return {
+    FAST: ['NHIỆT ĐỘ THÙNG TĂNG QUÁ NHANH', `Đang tăng +${fmt(t.rate)} °C/phút, hiện ${fmt(t.temp)} °C (${rng}). ${cargo} có thể hư hỏng. ${t.backup ? 'Máy nén dự phòng đã tự bật. ' : ''}Kiểm tra cửa thùng và máy lạnh; dừng xe ở nơi an toàn nếu cần.`],
+    ALARM: ['NHIỆT ĐỘ THÙNG VƯỢT NGƯỠNG', `Hiện ${fmt(t.temp)} °C, cao hơn mức ${fmt(t.tmax)} °C. ${cargo} có thể hư hỏng. ${t.backup ? 'Máy nén dự phòng đã tự bật' : 'Máy nén dự phòng CHƯA chạy'}; kiểm tra máy lạnh và cửa thùng.`],
+    COLD: ['NHIỆT ĐỘ THÙNG QUÁ LẠNH', `Hiện ${fmt(t.temp)} °C, thấp hơn mức ${fmt(t.tmin)} °C. ${cargo} có thể bị đông hỏng. Máy lạnh chính tạm dừng; kiểm tra cài đặt máy lạnh.`],
+    SENSOR: ['LỖI CẢM BIẾN NHIỆT', 'Thiết bị không đọc được nhiệt độ. Kiểm tra dây đầu dò trong thùng.'],
+    OFFLINE: ['MẤT TÍN HIỆU THIẾT BỊ', 'Không nhận dữ liệu quá 30 giây. Kiểm tra nguồn 5 V của thiết bị và WiFi/hotspot trên xe.'],
+  }[k];
+}
+function drvBeep() {
+  if (!audio) return;
+  try { [0, .3].forEach(dt => { const o = audio.createOscillator(), g = audio.createGain(); o.type = 'square'; o.frequency.value = 1500; g.gain.value = .15;
+        o.connect(g).connect(audio.destination); o.start(audio.currentTime + dt); o.stop(audio.currentTime + dt + .2); }); } catch {}
+  try { navigator.vibrate && navigator.vibrate([400, 150, 400]); } catch {}
+}
+function renderDriver() {
+  if (!drvId || $('drv').hidden) return;
+  const ids = Object.keys(trucks).sort();
+  const opts = ids.map(id => `<option value="${esc(id)}"${id === drvId ? ' selected' : ''}>${esc(trucks[id].name)}</option>`).join('') || `<option>${esc(drvId)}</option>`;
+  if ($('drvSel').dataset.k !== ids.join() + drvId) { $('drvSel').innerHTML = opts; $('drvSel').dataset.k = ids.join() + drvId; }
+  const t = trucks[drvId];
+  $('drvStart').hidden = drvAudioOk;
+  if (!t) { $('drvName').textContent = drvId; $('drvTemp').textContent = '–'; $('drvMsg').textContent = 'Đang chờ dữ liệu từ thiết bị…'; $('drvBody').textContent = ''; $('drvRate').textContent = ''; $('drvAck').hidden = true; $('drvState').textContent = ''; return; }
+  const st = effState(t), k = drvAlarmKey(t);
+  $('drvName').textContent = t.name; $('drvCargo').textContent = [meta[t.id]?.cargo, `an toàn ${fmt(t.tmin)}…${fmt(t.tmax)} °C`].filter(Boolean).join(' · ');
+  $('drvTemp').textContent = fmt(t.temp) + '°';
+  $('drvRate').textContent = `${t.rate > 0 ? '↑ +' : ''}${fmt(t.rate)} °C/phút`;
+  $('drvState').textContent = STATE_VI[st]; $('drvState').className = 'chip s-' + st;
+  $('drvCool').textContent = `Máy lạnh chính: ${t.main ? 'chạy' : 'tắt'} · Máy nén dự phòng: ${t.backup ? 'ĐANG CHẠY' : 'tắt'}`;
+  if (!k) drvAckKey = null;
+  if (k !== drvKey) {                       // cảnh báo mới hoặc đổi loại -> báo lại từ đầu
+    drvKey = k;
+    if (k && k !== drvAckKey) { const [m, b] = drvText(t, k); sysNotify(`${t.name}: ${m}`, b, 'drv-' + t.id); drvBeep(); }
+  }
+  const active = k && k !== drvAckKey;
+  $('drv').className = active ? 'on k-' + k : '';
+  if (active && !drvTimer) drvTimer = setInterval(drvBeep, 1500);
+  if (!active && drvTimer) { clearInterval(drvTimer); drvTimer = null; }
+  if (k) { const [m, b] = drvText(t, k); $('drvMsg').textContent = m; $('drvBody').textContent = b + (k === drvAckKey ? ' (Đã xác nhận – còi đã tắt)' : ''); }
+  else { $('drvMsg').textContent = 'Thùng hàng ổn định'; $('drvBody').textContent = 'Không có cảnh báo. Màn hình sẽ chuyển đỏ và điện thoại kêu nếu nhiệt độ tăng quá nhanh hoặc vượt ngưỡng.'; }
+  $('drvAck').hidden = !active;
+}
+
+// ===================== Khởi động =====================
+// ===================== Thêm / xoá xe =====================
+const extra = store.get('cc-extra', []);          // xe người dùng thêm (lưu trên trình duyệt này)
+function makeRoute(a, b) {
+  const pts = [], n = 6, dx = b[1] - a[1], dy = b[0] - a[0], bend = 0.06 * Math.hypot(dx, dy);
+  for (let k = 0; k <= n; k++) { const f = k / n, off = Math.sin(Math.PI * f) * bend;
+    pts.push([+(a[0] + dy * f - dx * off / Math.hypot(dx, dy || 1e-9)).toFixed(4), +(a[1] + dx * f + dy * off / Math.hypot(dx, dy || 1e-9)).toFixed(4)]); }
+  return pts;
+}
+function addSimTruck(x) {
+  const p = PRESETS[x.cargo] || PRESETS[0];
+  if (!meta[x.id]) meta[x.id] = { name: x.name, cargo: p.name, tmin: p.tmin, tmax: p.tmax, sync: x.kind === 'real' };
+  if (x.kind === 'real') return;
+  const route = makeRoute(CITIES[x.from].slice(1), CITIES[x.to].slice(1));
+  sim[x.id] = { pos: 0, dir: 1, temp: (p.tmin + p.tmax) / 2, fail: false, door: false, rh: [], fastUntil: 0, s: { id: x.id, name: x.name, cargo: x.cargo, route }, custom: true };
+}
+function removeTruck(id) {
+  const t = trucks[id];
+  if (t) { t.marker && map.removeLayer(t.marker); t.line && map.removeLayer(t.line); delete trucks[id]; }
+  delete sim[id]; delete meta[id]; store.set('cc-meta', meta);
+  const k = extra.findIndex(x => x.id === id); if (k >= 0) { extra.splice(k, 1); store.set('cc-extra', extra); }
+  if (selected === id) selected = null; detailFor = null; addLog(id, 'Đã xoá xe khỏi hệ thống'); scheduleRender();
+}
+(function setupAdd() {
+  const dlg = $('addDlg');
+  $('aCargo').innerHTML = PRESETS.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join('');
+  const opts = CITIES.map((c, i) => `<option value="${i}">${esc(c[0])}</option>`).join('');
+  $('aFrom').innerHTML = opts; $('aTo').innerHTML = opts; $('aTo').value = 15;
+  const nextId = () => { let n = 5; while (trucks['truck' + String(n).padStart(2, '0')] || meta['truck' + String(n).padStart(2, '0')]) n++; return 'truck' + String(n).padStart(2, '0'); };
+  const kind = () => dlg.querySelector('input[name=kind]:checked').value;
+  const note = () => {
+    const real = kind() === 'real';
+    $('aRouteBox').style.display = real ? 'none' : '';
+    $('aNote').innerHTML = real
+      ? `Nạp firmware với <b>#define TRUCK_ID "${esc($('aId').value || 'truck05')}"</b>. Xe sẽ tự hiện trên bản đồ khi ESP32 kết nối WiFi/MQTT (vị trí theo GPS mô phỏng của mạch).`
+      : 'Xe mô phỏng chạy qua lại giữa hai điểm, có nút "mở cửa thùng" / "hỏng máy lạnh" để thử cảnh báo.';
+  };
+  dlg.querySelectorAll('input[name=kind]').forEach(r => r.onchange = note); $('aId').oninput = note;
+  $('bAdd').onclick = () => {
+    const id = nextId(); $('aId').value = id;
+    $('aName').value = `Xe ${id.slice(5)} · ${CITIES[$('aTo').value][0]}`; note(); dlg.showModal();
+  };
+  $('aTo').onchange = () => { if (/^Xe \d+ · /.test($('aName').value)) $('aName').value = $('aName').value.replace(/ · .*$/, ' · ' + CITIES[$('aTo').value][0]); };
+  $('aCancel').onclick = () => dlg.close();
+  $('addForm').onsubmit = e => {
+    e.preventDefault();
+    const id = $('aId').value.trim().toLowerCase();
+    if (trucks[id] || sim[id] || meta[id]) { $('aNote').innerHTML = `<b style="color:#d92d20">Mã "${esc(id)}" đã có trong hệ thống – chọn mã khác.</b>`; return; }
+    if (kind() === 'sim' && $('aFrom').value === $('aTo').value) { $('aNote').innerHTML = '<b style="color:#d92d20">Điểm đi và điểm đến phải khác nhau.</b>'; return; }
+    const x = { id, name: $('aName').value.trim(), cargo: +$('aCargo').value, from: +$('aFrom').value, to: +$('aTo').value, kind: kind() };
+    extra.push(x); store.set('cc-extra', extra); addSimTruck(x); store.set('cc-meta', meta);
+    addLog(id, x.kind === 'real' ? `Đã đăng ký thiết bị ESP32 "${id}" – chờ kết nối` : `Đã thêm xe mô phỏng (${CITIES[x.from][0]} → ${CITIES[x.to][0]})`);
+    dlg.close(); if (x.kind === 'sim') { simTick(); select(id); }
+  };
+})();
+
+// ===================== Kết nối chip qua cáp USB (Web Serial – Chrome/Edge) =====================
+const usb = { on: false, id: null, port: null, writer: null, reader: null, wifi: null };
+const enc = new TextEncoder();
+function usbLog(line, err) {
+  const el = $('usbLog'); const d = document.createElement('div'); d.textContent = line; if (err) d.style.color = '#ffb4ab';
+  el.appendChild(d); while (el.childNodes.length > 80) el.firstChild.remove(); el.scrollTop = el.scrollHeight;
+}
+async function usbWrite(o) { if (!usb.writer) return; await usb.writer.write(enc.encode(JSON.stringify(o) + '\n')); }
+function usbUi() {
+  $('usbSt').textContent = usb.on ? `Đã nối USB · ${usb.id || 'đang chờ chip'}` : 'Chưa kết nối'; $('usbSt').className = 'st ' + (usb.on ? 'ok' : '');
+  $('usbBtn').textContent = usb.on ? 'Ngắt kết nối USB' : 'Kết nối qua USB';
+  const w = usb.wifi;
+  $('wifiSt').textContent = !w ? '–' : w.wifi ? `Đã vào "${w.ssid}" · ${w.ip}` : w.ap ? `Chưa vào WiFi · đang phát "${w.ap}"` : (w.ssid && w.ssid !== 'TEN_WIFI' ? `Đang thử "${w.ssid}"…` : 'Chưa cài WiFi');
+  $('wifiSt').className = 'st ' + (!w ? '' : w.wifi ? 'ok' : 'bad');
+  const mq = client && client.connected;
+  $('mqSt').textContent = mq ? (w && w.mqtt ? 'Web + chip đều đã lên MQTT' : 'Web đã lên MQTT') : 'Web chưa kết nối MQTT';
+  $('mqSt').className = 'st ' + (mq ? 'ok' : 'bad');
+  setBtn('bConn', '🔌', usb.on ? 'Chip: USB ✓' : 'Kết nối chip');
+}
+function usbLine(line) {
+  if (line[0] !== '@') { usbLog(line); return; }
+  const tag = line[1]; let d; try { d = JSON.parse(line.slice(2)); } catch { return; }
+  if (tag === 'W') { usb.wifi = d; if (d.truck && usb.id !== d.truck) { usb.id = d.truck; addLog(d.truck, 'Chip đã nối với app qua cáp USB'); } usbUi(); return; }
+  if (tag === 'S') { $('wSel').innerHTML = '<option value="">– Chọn WiFi quanh chip –</option>' + (d.nets || []).map(n => `<option>${esc(n.s)}</option>`).join(''); usbLog(`Tìm thấy ${(d.nets || []).length} WiFi`); return; }
+  const id = usb.id || d.id; if (!id) return;
+  if (tag === 'T') { onDevice(id, 'telemetry', line.slice(2)); }
+  else if (tag === 'E') onDevice(id, 'event', line.slice(2));
+  else if (tag === 'A') onDevice(id, 'ack', line.slice(2));
+}
+async function usbConnect() {
+  if (!('serial' in navigator)) { usbLog('Trình duyệt này không hỗ trợ kết nối USB. Hãy mở web bằng Chrome hoặc Edge trên máy tính.', true); return; }
+  try {
+    usb.port = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x1a86 }, { usbVendorId: 0x10c4 }, { usbVendorId: 0x0403 }, { usbVendorId: 0x303a }] });
+    await usb.port.open({ baudRate: 115200 });
+  } catch (e) {
+    usbLog(e.name === 'NotFoundError' ? 'Chưa chọn cổng.' : e.name === 'InvalidStateError' || /open/i.test(e.message) ? 'Cổng đang bận – tắt Serial Monitor trong VS Code (Ctrl+C) rồi thử lại.' : 'Lỗi: ' + e.message, true);
+    return;
+  }
+  usb.on = true; usb.writer = usb.port.writable.getWriter(); usbUi(); usbLog('Đã mở cổng – đang chào chip…');
+  setTimeout(() => usbWrite({ hello: 1 }), 600);
+  const hello = setInterval(() => { if (!usb.on || usb.id) clearInterval(hello); else usbWrite({ hello: 1 }); }, 3000);
+  let buf = '';
+  const dec = new TextDecoderStream(); const closed = usb.port.readable.pipeTo(dec.writable).catch(() => {});
+  usb.reader = dec.readable.getReader();
+  try {
+    for (;;) {
+      const { value, done } = await usb.reader.read(); if (done) break;
+      buf += value; let k;
+      while ((k = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, k).replace(/\r$/, ''); buf = buf.slice(k + 1); if (l) usbLine(l); }
+    }
+  } catch (e) { usbLog('Mất kết nối USB (rút cáp?)', true); }
+  await closed; usbClose(true);
+}
+async function usbClose(lost) {
+  if (!usb.on) return; usb.on = false;
+  try { await usb.reader?.cancel(); } catch {} try { usb.writer?.releaseLock(); } catch {} try { await usb.port?.close(); } catch {}
+  if (usb.id && trucks[usb.id]) { trucks[usb.id].via = 'mqtt'; addLog(usb.id, lost ? 'Mất kết nối USB với chip' : 'Đã ngắt kết nối USB'); }
+  usb.writer = usb.reader = usb.port = null; usb.wifi = null; usb.id = null; usbUi();
+}
+navigator.serial?.addEventListener('disconnect', () => usbClose(true));
+$('bConn').onclick = () => { usbUi(); $('connDlg').showModal(); };
+$('cClose').onclick = () => $('connDlg').close();
+$('usbBtn').onclick = () => usb.on ? usbClose(false) : usbConnect();
+$('wScan').onclick = () => { if (!usb.on) return usbLog('Kết nối USB ở bước ① trước.', true); usbLog('Chip đang dò WiFi (~3 giây)…'); usbWrite({ scan: 1 }); };
+$('wSel').onchange = () => { if ($('wSel').value) { $('wSsid').value = $('wSel').value; $('wPass').focus(); } };
+$('wSend').onclick = () => {
+  if (!usb.on) return usbLog('Kết nối USB ở bước ① trước.', true);
+  const ssid = $('wSsid').value.trim(); if (!ssid) return usbLog('Nhập tên WiFi.', true);
+  usbWrite({ wifi: { ssid, pass: $('wPass').value } }); usbLog(`Đã gửi WiFi "${ssid}" cho chip – chờ ~10 giây…`);
+};
+setInterval(() => { if ($('connDlg').open) usbUi(); }, 2000);
+
+// Cài như app (PWA) khi web chạy trên https (GitHub Pages / Netlify…); mở file trực tiếp thì bỏ qua
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
+extra.filter(x => x.kind === 'real').forEach(addSimTruck);   // chỉ thiết bị thật đã đăng ký
+scheduleRender();
+connect();
+setInterval(simTick, 2000);
+setInterval(() => {                         // phát hiện mất tín hiệu
+  for (const id in trucks) { const t = trucks[id], st = effState(t);
+    if (st === 'OFFLINE' && !t.offLogged) { t.offLogged = true; addLog(id, 'Không nhận dữ liệu quá 30 s', 'alert'); drawOnMap(t); }
+    if (st !== 'OFFLINE') t.offLogged = false; }
+  scheduleRender();
+}, 5000);
+window.addEventListener('resize', () => { const t = trucks[selected]; if (t) drawChart(t); });
+const hm = location.hash.match(/driver=([\w-]{1,32})/); if (hm) openDriver(hm[1]);   // mở thẳng: index.html#driver=truck01
+window.ccDebug = { trucks, logs, evalState, select, getClient: () => client, sim, openDriver, drvState: () => ({ drvId, drvKey, drvAckKey, on: $('drv').className }), usb, usbLine };   // để kiểm thử
+}
+</script>
+<style id="resp">
+:root{color-scheme:light}dialog{background:#fff;color:#101828}
+.leaflet-control-layers-toggle{background-image:none!important;display:flex!important;align-items:center;justify-content:center;width:40px!important;height:40px!important;font-size:20px;text-decoration:none}
+.leaflet-control-layers-toggle::after{content:"🗺️"}
+.leaflet-control-layers-expanded .leaflet-control-layers-toggle{display:none!important}
+#saveTh{flex:1 1 100%}#detail .row label{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#detail .row label input[type=number]{width:84px}
+
+/* ===== Giao diện co giãn: máy tính rộng / laptop / máy tính bảng / điện thoại ===== */
+header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"brand stats acts";align-items:center;gap:8px 18px;padding:10px 16px}
+header h1{grid-area:brand;margin:0;white-space:nowrap}header h1 small{white-space:normal;max-width:340px}
+.stats{grid-area:stats;display:flex;align-items:center;justify-content:flex-end;gap:6px 14px;flex-wrap:wrap}
+.stats .kpi,.stats label,.stats .pill{white-space:nowrap}
+.pill{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.acts{grid-area:acts;display:flex;gap:8px}
+.acts button{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;min-height:38px;padding:6px 12px;font-size:13.5px}
+.acts button i{font-style:normal;font-size:15px;line-height:1}
+.b-conn{background:#6941c6!important}.b-add{background:#079455!important}
+@media (max-width:1400px){header{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"brand acts" "stats stats"}.stats{justify-content:flex-start}header h1 small{display:none}}
+@media (max-width:1100px) and (min-width:701px){
+  body{height:auto}main{grid-template-columns:270px minmax(0,1fr)}#map{height:62vh}
+  #list{max-height:62vh}#detail{grid-column:1/-1;border-left:0;border-top:1px solid var(--line)}}
+@media (max-width:860px){
+  header{grid-template-columns:1fr;grid-template-areas:"brand" "stats" "acts";padding:10px 12px}
+  header h1{font-size:17px}.stats{gap:4px 12px}.kpi{font-size:12.5px}.kpi b{font-size:15px}
+  .acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .acts button{flex-direction:column;gap:3px;padding:6px 4px;min-height:54px;font-size:11.5px;line-height:1.2;white-space:normal;text-align:center}
+  .acts button i{font-size:19px}}
+@media (max-width:700px){
+  body{height:auto;font-size:15px}main{grid-template-columns:1fr}#map{height:50vh;min-height:280px}
+  #list,#detail{border:0;border-top:1px solid var(--line);max-height:none}
+  #detail{padding:14px 12px 90px}.big{font-size:38px}
+  input,select,button{font-size:16px}.acts button{font-size:11.5px}
+  .grid2{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}
+  #toast{left:8px;right:8px;bottom:8px}#toast div{max-width:none}
+  .truck{padding:10px 12px}.temp{font-size:22px}
+  #connDlg .row>*,#addDlg .row>*{flex:1 1 100%}#addDlg .two{grid-template-columns:1fr}}
+@media (max-width:380px){.h1b{display:none}.acts button .t{font-size:10.5px}}
+</style>
+</body>
+</html>

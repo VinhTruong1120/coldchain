@@ -1,0 +1,61 @@
+TC01 PASS - 4C -> NORMAL, khong coi 
+TC06 PASS - Telemetry moi 3s (nhan 5 goi, khoang cach [3.0, 3.0, 3.0, 3.0])
+TC02 PASS - 7.5C -> WARNING (LED do nhay) 
+TC03 PASS - 9C -> ALARM, LED xanh + coi 
+TC09 PASS - R1 >8C 3 mau -> R1_OVER_TEMP, backup bat 
+/Users/vinh/Library/Python/3.9/lib/python/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+TC07 PASS - Tat coi -> coi tat, CMD_ACK 
+TC04 PASS - Ve 5C -> NORMAL (hysteresis) 
+TC10 PASS - R1 <6C 3 mau -> R1_RECOVERED 
+TC05 PASS - Tang >=2C/10s (4->7C) -> ALARM (trang thai: ['NORMAL', 'NORMAL', 'NORMAL', 'ALARM', 'ALARM', 'ALARM', 'ALARM', 'ALARM', 'ALARM'])
+/Users/vinh/Library/Python/3.9/lib/python/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+TC08 PASS - Ep bat backup -> LED xanh, CMD_ACK 
+/Users/vinh/Library/Python/3.9/lib/python/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+/Users/vinh/Library/Python/3.9/lib/python/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+TC11 PASS - May lanh chinh hong -> relay tat, MAIN_COOLING_OFF 
+/Users/vinh/Library/Python/3.9/lib/python/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+TC12 PASS - Loi cam bien -> SENSOR_FAULT 
+TC13 PASS - Mat mang -> ESP32 tu bat backup, R2_NO_SIGNAL 
+/Users/vinh/Library/Python/3.9/lib/python/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+TC14 PASS - Lenh khi mat mang -> R4_CMD_TIMEOUT sau 5s 
+TC13b PASS - Bam lai -> DEVICE_ONLINE 
+TC15 PASS - Chay lien tuc 15 phut khong rot ket noi (khoang cach lon nhat giua 2 goi: 3.0s)
+
+=== EVENTS.LOG ===
+12:25:32 1/12/2026 | DEVICE_WARNING | temp=7.1 | ESP32 doi trang thai
+12:25:47 1/12/2026 | DEVICE_ALARM | temp=8.1 | ESP32 doi trang thai
+12:25:53 1/12/2026 | R1_OVER_TEMP | temp=9 | Gui lenh BAT may nen du phong
+12:25:53 1/12/2026 | CMD_ACK | temp=9 | Lenh #17 {"backup":1} da thuc hien (2 ms)
+12:26:01 1/12/2026 | MANUAL_CMD | temp=9 | Nguoi dung gui lenh {"mute":1}
+12:26:01 1/12/2026 | CMD_ACK | temp=9 | Lenh #18 {"mute":1} da thuc hien (2 ms)
+12:26:14 1/12/2026 | R1_RECOVERED | temp=5 | Nhiet do on dinh - TAT lenh du phong
+12:26:14 1/12/2026 | CMD_ACK | temp=5 | Lenh #19 {"backup":0} da thuc hien (7 ms)
+12:26:15 1/12/2026 | DEVICE_NORMAL | temp=5 | ESP32 doi trang thai
+12:26:46 1/12/2026 | DEVICE_ALARM | temp=6.4 | ESP32 doi trang thai
+12:27:00 1/12/2026 | MANUAL_CMD | temp=4 | Nguoi dung gui lenh {"backup":1}
+12:27:00 1/12/2026 | CMD_ACK | temp=4 | Lenh #20 {"backup":1} da thuc hien (1 ms)
+12:27:04 1/12/2026 | MANUAL_CMD | temp=4 | Nguoi dung gui lenh {"backup":0}
+12:27:04 1/12/2026 | CMD_ACK | temp=4 | Lenh #21 {"backup":0} da thuc hien (2 ms)
+12:27:09 1/12/2026 | MANUAL_CMD | temp=4 | Nguoi dung gui lenh {"main":0}
+12:27:09 1/12/2026 | DEVICE_MAIN_COOLING_OFF | temp=4 | ESP32 doi trang thai
+12:27:09 1/12/2026 | CMD_ACK | temp=4 | Lenh #22 {"main":0} da thuc hien (2 ms)
+12:27:13 1/12/2026 | MANUAL_CMD | temp=4 | Nguoi dung gui lenh {"main":1}
+12:27:13 1/12/2026 | DEVICE_MAIN_COOLING_ON | temp=4 | ESP32 doi trang thai
+12:27:13 1/12/2026 | CMD_ACK | temp=4 | Lenh #23 {"main":1} da thuc hien (2 ms)
+12:27:17 1/12/2026 | DEVICE_SENSOR_FAULT | temp=- | ESP32 doi trang thai
+12:27:22 1/12/2026 | DEVICE_SENSOR_OK | temp=4 | ESP32 doi trang thai
+12:27:25 1/12/2026 | R2_DEVICE_OFFLINE | temp=4 | Thiet bi offline
+12:27:53 1/12/2026 | R2_NO_SIGNAL | temp=4 | Mat tin hieu xe > 30 giay
+12:28:02 1/12/2026 | MANUAL_CMD | temp=4 | Nguoi dung gui lenh {"mute":1}
+12:28:07 1/12/2026 | R4_CMD_TIMEOUT | temp=4 | Lenh #24 {"mute":1} khong duoc xac nhan sau 5s
+12:28:10 1/12/2026 | DEVICE_ONLINE | temp=4 | Thiet bi online
+12:28:13 1/12/2026 | DEVICE_NORMAL | temp=5 | ESP32 doi trang thai
+
+
+TONG: 16 / 16 dat

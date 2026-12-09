@@ -1,0 +1,55 @@
+COLD CHAIN V6.1 - WEB/APP: HƯỚNG DẪN ĐƯA LÊN MẠNG (DEPLOY)
+=========================================================
+
+Thư mục này là toàn bộ web/app, không cần cài gì thêm và không cần máy chủ riêng:
+  index.html            web/app: dashboard nhân viên + màn hình tài xế + kết nối chip
+  manifest.webmanifest  để "Thêm vào màn hình chính" trên điện thoại như một app
+  sw.js                 cho app mở được khi mạng chập chờn
+  icon-192.png, icon-512.png   biểu tượng app
+
+Có link https thì Web Serial (kết nối USB) và cài app trên điện thoại mới hoạt động.
+Mở file trực tiếp trên máy (nhấp đúp index.html) thì vẫn chạy, chỉ là không cài thành app được.
+
+
+CÁCH 1 - NETLIFY DROP (nhanh nhất, khoảng 1 phút, không cần biết code)
+------------------------------------------------------------------------
+1. Vào https://app.netlify.com/drop rồi đăng nhập (bằng Google hoặc email).
+2. Kéo cả thư mục ColdChain_WebApp thả vào trang.
+3. Netlify cho một link dạng https://ten-ngau-nhien.netlify.app
+   Vào Site configuration > Change site name để đổi tên, ví dụ coldchain-de-tai-28.
+4. Khi sửa web: vào Deploys, kéo thả lại thư mục.
+
+
+CÁCH 2 - GITHUB PAGES (miễn phí, link cố định)
+----------------------------------------------
+1. Đăng nhập https://github.com, bấm New repository, đặt tên ví dụ coldchain, chọn Public, bấm Create.
+2. Bấm "uploading an existing file", kéo 5 file trong thư mục này vào, bấm Commit changes.
+3. Vào Settings > Pages. Ở mục Source chọn "Deploy from a branch", Branch chọn main / (root), bấm Save.
+4. Khoảng 1 phút sau có link: https://<tên-tài-khoản>.github.io/coldchain/
+
+
+SAU KHI CÓ LINK
+---------------
+- Nhân viên: mở link trên máy tính, đó là dashboard.
+- Tài xế: mở link + #driver=truck01 trên điện thoại, ví dụ https://.../coldchain/#driver=truck01
+  Sau đó bấm "Bấm để bật âm thanh cảnh báo".
+  Cài thành app: Android/Chrome chọn menu ⋮ > Thêm vào màn hình chính.
+                 iPhone/Safari chọn nút Chia sẻ > Thêm vào MH chính.
+- Kết nối chip: bấm nút 🔌 Kết nối chip.
+  + Qua USB: dùng Chrome/Edge trên máy tính, cắm cáp, chọn cổng COM của chip.
+    Không cần WiFi; cài WiFi cho chip ngay trong bảng này.
+  + Qua WiFi: chip đã vào WiFi thì mọi máy mở link đều tự thấy xe, ở bất kỳ đâu.
+  + Không có cáp: điện thoại bắt WiFi "ColdChain-truck01" (mật khẩu 12345678),
+    vào 192.168.4.1 để chọn WiFi cho chip.
+- Ngưỡng nhiệt: chỉ đặt trên web/app (chọn xe > Ngưỡng nhiệt > Lưu & gửi xuống xe).
+  Chip nhận, lưu lại và báo "✓ chip đang dùng ngưỡng này". Nếu chip đang mất mạng,
+  web tự gửi lại khi chip online.
+
+
+LƯU Ý
+-----
+- Mỗi xe một mã TRUCK_ID (truck01, truck02...), khai báo ở dòng #define TRUCK_ID trong main.cpp.
+  Trên web, dùng nút "+ Thêm xe" > "Thiết bị ESP32 thật" để đặt tên và loại hàng cho xe.
+- Máy chủ MQTT công cộng (broker.hivemq.com) chỉ dùng cho đề tài/demo. Ai biết tên kênh
+  "dacn/cc28-7351/..." đều đọc được dữ liệu. Khi dùng thật cần máy chủ MQTT riêng có mật khẩu.
+- Bản đồ vệ tinh và đường phố lấy trực tuyến từ Esri (miễn phí, có ghi nguồn).
